@@ -1,43 +1,13 @@
 // src/components/Programmes.jsx
 import { Link } from 'react-router-dom'
+import { TrackIcon } from './Icons'
+import { tracks } from '../data/programmes'
 
-const tracks = [
-  {
-    title: 'Music',
-    desc: 'Piano, voice, and music theory for building young musicians with performance opportunities.',
-    to: '/programmes/music-track',
-    icon: (
-      <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M9 18V5l12-2v13" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="6" cy="18" r="3" />
-        <circle cx="18" cy="16" r="3" />
-      </svg>
-    ),
-    accent: 'bg-cod-pink/10 text-cod-pink',
-  },
-  {
-    title: 'academy',
-    desc: 'A balanced curriculum combining music mastery with academy excellence.',
-    to: '/programmes/mixed-track',
-    icon: (
-      <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M12 21s-7-4.35-9.5-8.5C.8 8.6 2.6 5 6.2 5c2 0 3.3 1 3.8 1.8C10.5 6 11.8 5 13.8 5c3.6 0 5.4 3.6 3.7 7.5C15 16.65 12 21 12 21Z" strokeLinejoin="round" />
-      </svg>
-    ),
-    accent: 'bg-emerald-500/10 text-emerald-500',
-  },
-  {
-    title: 'Vocational',
-    desc: 'Core academys in Maths, English, Science and Social Studies with a nurturing approach.',
-    to: '/programmes/regular-track',
-    icon: (
-      <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8">
-        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-    accent: 'bg-cod-blue/10 text-cod-blue',
-  },
+const accents = [
+  'bg-emerald-500/10 text-emerald-500',
+  'bg-cod-blue/10 text-cod-blue',
+  'bg-cod-pink/10 text-cod-pink',
+  'bg-purple-500/10 text-purple-600',
 ]
 
 export default function Programmes() {
@@ -48,22 +18,22 @@ export default function Programmes() {
           Our Programmes
         </h2>
 
-        <div className="grid md:grid-cols-3 gap-6">
-          {tracks.map((t, i) => (
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-6">
+          {tracks.map((track, i) => (
             <div
-              key={t.title}
+              key={track.slug}
               className="rounded-3xl p-8 bg-cod-lavender/60 hover:bg-cod-lavender transition-colors animate-scaleIn"
               style={{ animationDelay: `${i * 100}ms` }}
             >
-              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-5 ${t.accent}`}>
-                {t.icon}
+              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-5 ${accents[i]}`}>
+                <TrackIcon name={track.icon} className="w-7 h-7" />
               </div>
               <h3 className="font-display font-semibold text-lg text-cod-blue-dark mb-2">
-                {t.title}
+                {track.name}
               </h3>
-              <p className="text-sm text-slate-600 leading-relaxed mb-5">{t.desc}</p>
+              <p className="text-sm text-slate-600 leading-relaxed mb-5">{track.tagline}</p>
               <Link
-                to={t.to}
+                to={`/programmes/${track.slug}`}
                 className="text-sm font-semibold text-cod-blue hover:text-cod-pink transition-colors inline-flex items-center gap-1"
               >
                 Learn More

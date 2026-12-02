@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getMyProgramme } from '../lib/api';
+import { getProgrammeDisplayName } from '../data/programmes';
 
 export default function ProgrammeCard() {
   const [data, setData] = useState(null);
@@ -111,7 +112,7 @@ export default function ProgrammeCard() {
             Programme
           </p>
           <p className="text-lg font-bold text-[#0F4082] font-ebrima truncate">
-            {data.trackName || data.course || 'Not selected'}
+            {getProgrammeDisplayName(data.trackName || data.course || 'Not selected')}
           </p>
         </div>
       </div>

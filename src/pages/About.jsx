@@ -42,7 +42,7 @@ const values = [
   },
   {
     title: "Excellence",
-    body: "High standards in both the arts and academys — because both shape the whole person.",
+    body: "High standards in both the arts and academics — because both shape the whole person.",
     icon: "bx-medal",
   },
 ];

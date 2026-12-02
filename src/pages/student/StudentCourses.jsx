@@ -7,6 +7,7 @@ import {
   getSession,
   isLoggedIn,
 } from '../../lib/api';
+import { getProgrammeDisplayName } from '../../data/programmes';
 
 export default function StudentCourses() {
   const navigate = useNavigate();
@@ -111,10 +112,10 @@ export default function StudentCourses() {
                   Enrolled Programme
                 </p>
                 <h2 className="text-xl sm:text-2xl font-bold text-black mt-1 font-ebrima">
-                  {programme.course}
+                  {getProgrammeDisplayName(programme.course)}
                 </h2>
                 <p className="text-base sm:text-lg text-[#1A73E8] font-bold">
-                  {programme.trackName}
+                  {getProgrammeDisplayName(programme.trackName)}
                 </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6 pt-6 border-t border-black/10">

@@ -46,9 +46,9 @@ const MUSIC_LEVELS = [
 
 const CATEGORIES = [
   {
-    value: 'regular',
+    value: 'vocational',
     label: 'Vocational',
-    desc: 'Discovery – Basic 5 academy classes',
+    desc: 'Discovery – Basic 5 learning levels',
     icon: 'bx-book-open',
     color: 'text-blue-600',
     bg: 'bg-blue-50',
@@ -68,9 +68,9 @@ const CATEGORIES = [
     levelsLabel: 'Instruments',
   },
   {
-    value: 'mixed',
-    label: 'academy',
-    desc: 'Both academys and music',
+    value: 'academy',
+    label: 'Academy',
+    desc: 'Academy learning and music',
     icon: 'bx-shuffle',
     color: 'text-purple-600',
     bg: 'bg-purple-50',
@@ -81,7 +81,14 @@ const CATEGORIES = [
 ];
 
 function categoryMeta(value) {
-  return CATEGORIES.find((c) => c.value === value) || null;
+  const normalized = String(value || '').trim().toLowerCase();
+  const category = {
+    academic: 'academy',
+    mixed: 'academy',
+    'mixed media': 'vocational',
+    regular: 'vocational',
+  }[normalized] || normalized;
+  return CATEGORIES.find((c) => c.value === category) || null;
 }
 
 export default function AdminStaff() {
@@ -126,7 +133,7 @@ export default function AdminStaff() {
       {/* Info banner */}
       <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 text-sm text-blue-800">
         <strong>Tip:</strong> Use <strong>Assign</strong> to set a staff
-        member's category (Regular / Music / Mixed) and specific levels. When a
+        member's category (Academy / Vocational / Music) and specific levels. When a
         student enrolls in a matching category, the staff member gets notified
         automatically.
       </div>
@@ -1049,7 +1056,9 @@ function CreateStaffModal({ onClose, onCreated }) {
 // ═══════════════════════════════════════════════════════════════
 function AssignStaffModal({ staff, onClose, onSaved }) {
   // Category + levels
-  const [category, setCategory] = useState(staff.staff_category || '');
+  const [category, setCategory] = useState(
+    categoryMeta(staff.staff_category)?.value || ''
+  );
   const [levels, setLevels] = useState(
     Array.isArray(staff.staff_levels) ? staff.staff_levels : []
   );

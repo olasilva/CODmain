@@ -78,7 +78,7 @@ const levels = [
     bar: 'bg-cod-blue',
     tagClass: 'bg-cod-blue/10 text-cod-blue',
     icon: 'bx-book-open',
-    desc: 'Strengthening analytical thinking and broad academy content across key disciplines.',
+    desc: 'Strengthening analytical thinking and broad academic content across key disciplines.',
     subjects: ['Mathematics', 'Quantitative Reasoning', 'English Language', 'Verbal Reasoning', 'Basic Science', 'C R S', 'Cultural and Creative Art (C C A)', 'Physical and Health Education (P H E)', 'Music', 'Agricultural Studies', 'French', 'Basic Technology', 'Information Technology', 'Social Studies', 'Civic Education', 'History'],
   },
   {
@@ -115,7 +115,7 @@ export default function RegularTrack() {
               Vocational
             </h1>
             <p className="mt-2 text-white/85 text-sm md:text-base max-w-lg">
-              A nurturing academy curriculum from Discovery through Basic 5,
+              A nurturing academic curriculum from Discovery through Basic 5,
               building confident and curious learners.
             </p>
           </div>

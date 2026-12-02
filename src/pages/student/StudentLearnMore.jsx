@@ -1,6 +1,7 @@
 // src/pages/student/StudentLearnMore.jsx
 import { useEffect, useMemo, useState } from 'react';
 import { getMyProgramme } from '../../lib/api';
+import { getProgrammeDisplayName } from '../../data/programmes';
 
 // ═══════════════════════════════════════════════════════════════
 // MUSIC TRACK — instrumental + theory content
@@ -346,9 +347,10 @@ const SUBJECT_BG = {
 
 function detectTrack(programme) {
   const t = (programme?.trackName || programme?.course || '').toLowerCase();
+  if (t.includes('adult education')) return 'music';
   if (t.includes('music')) return 'music';
-  if (t.includes('mixed')) return 'mixed';
-  if (t.includes('regular')) return 'regular';
+  if (t.includes('mixed') || t.includes('academic') || t.includes('academy')) return 'mixed';
+  if (t.includes('regular') || t.includes('vocational')) return 'regular';
   return null; // not enrolled
 }
 
@@ -438,7 +440,7 @@ export default function StudentLearnMore() {
   const CATEGORIES = useMemo(() => {
     const cats = [{ key: 'all', label: 'All' }];
     if (hasMusic) cats.push({ key: 'music', label: 'Music' });
-    if (hasRegular) cats.push({ key: 'regular', label: 'academys' });
+    if (hasRegular) cats.push({ key: 'regular', label: 'Vocational' });
     return cats;
   }, [hasMusic, hasRegular]);
 
@@ -469,9 +471,9 @@ export default function StudentLearnMore() {
           {track === 'music'
             ? 'Music lessons and theory hand-picked for your instrument and level.'
             : track === 'regular'
-            ? 'Free academy lessons matched to your class.'
+            ? 'Lessons matched to your class and level.'
             : track === 'mixed'
-            ? 'Both music and academy lessons, chosen for your track.'
+            ? 'Lessons for your track, including music and class subjects.'
             : 'Free lessons curated for you.'}
         </p>
 
@@ -488,7 +490,7 @@ export default function StudentLearnMore() {
                 }`}
                 aria-hidden="true"
               />
-              {programme.trackName || programme.course}
+              {getProgrammeDisplayName(programme.trackName || programme.course)}
             </span>
             {programme.regularClass && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5F9FF] border border-[#1A73E8]/15 px-3 py-1.5 text-xs font-bold text-[#1A73E8]">

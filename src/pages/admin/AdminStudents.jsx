@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getAdminStudents, deleteAdminStudent } from '../../lib/api';
+import { getProgrammeDisplayName } from '../../data/programmes';
 import useFetch from '../../lib/useFetch';
 
 export default function AdminStudents() {
@@ -179,7 +180,7 @@ export default function AdminStudents() {
 
                       {/* Programme */}
                       <td className="py-3 px-5 text-sm text-black/70">
-                        {s.programme || (
+                        {s.programme ? getProgrammeDisplayName(s.programme) : (
                           <span className="text-black/30 italic">not set</span>
                         )}
                       </td>

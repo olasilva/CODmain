@@ -8,7 +8,7 @@
 export const categories = [
   "All",
   "Events",
-  "academys",
+  "Academic",
   "Music",
   "Achievements",
   "Staff",

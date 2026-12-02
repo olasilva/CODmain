@@ -5,11 +5,13 @@ import { TrackIcon, ArrowLeftIcon } from "../components/Icons";
 
 export default function ProgrammeDetail() {
   const { slug } = useParams();
-  const track = tracks.find((t) => t.slug === slug);
+  const track = tracks.find(
+    (t) => t.slug === slug || t.legacySlugs?.includes(slug)
+  );
 
   if (!track) return <Navigate to="/programmes" replace />;
 
-  // True for Academy (has subjects), False for Vocational
+  // Academic courses include subject lists; the other tracks are skill-based.
   const isAcademicLayout = track.courses.some((c) => c.subjects && c.subjects.length > 0);
 
   // Determine hero gradient based on theme
@@ -52,11 +54,11 @@ export default function ProgrammeDetail() {
           </div>
         </div>
 
-        {/* Info Banner (Only for Vocational to match your screenshot) */}
+        {/* Vocational programme information */}
         {track.name === "Vocational" && (
            <div className="mt-8 rounded-2xl bg-[#F4F9FF] border border-blue-100 px-6 md:px-8 py-6 text-center">
              <p className="text-slate-700 text-sm md:text-base leading-relaxed max-w-3xl mx-auto">
-               The {track.name} programme is perfect for students who want to grow academically <strong>and</strong> musically. Our two flagship courses — Vocals and Piano — are taught by specialist tutors in a nurturing, performance-driven environment.
+               The {track.name} programme develops practical musical skills through focused tuition in voice and instruments, taught by specialist tutors in a supportive environment.
              </p>
            </div>
         )}

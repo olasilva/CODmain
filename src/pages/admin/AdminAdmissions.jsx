@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import useFetch from '../../lib/useFetch';
 import { getAdminAdmissions, updateAdminAdmissionStatus } from '../../lib/api';
+import { getProgrammeDisplayName } from '../../data/programmes';
 
 function getStudentName(admission) {
   return (
@@ -203,7 +204,7 @@ export default function AdminAdmissions() {
                           <p className="text-sm font-bold text-black">{getStudentName(admission)}</p>
                           <p className="mt-0.5 text-xs text-black/45">{email || `Application ${admission.id}`}</p>
                         </td>
-                        <td className="px-4 py-4 text-sm text-black/65">{[admission.course, admission.track_name].filter(Boolean).join(' · ') || '—'}</td>
+                        <td className="px-4 py-4 text-sm text-black/65">{[admission.course && getProgrammeDisplayName(admission.course), admission.track_name && getProgrammeDisplayName(admission.track_name)].filter(Boolean).join(' · ') || '—'}</td>
                         <td className="px-4 py-4">
                           <span className={`rounded-full px-2.5 py-1 text-xs font-bold capitalize ${statusStyle(paymentStatus)}`}>{paymentStatus}</span>
                           {(admission.payment?.amount || admission.amount) && <p className="mt-1 text-xs font-bold text-black/65">₦{Number(admission.payment?.amount || admission.amount).toLocaleString()}</p>}
@@ -242,7 +243,7 @@ export default function AdminAdmissions() {
                       </div>
                       <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold capitalize ${statusStyle(status)}`}>{status}</span>
                     </div>
-                    <p className="mt-3 text-sm text-black/65">{[admission.course, admission.track_name].filter(Boolean).join(' · ') || 'Programme not specified'}</p>
+                    <p className="mt-3 text-sm text-black/65">{[admission.course && getProgrammeDisplayName(admission.course), admission.track_name && getProgrammeDisplayName(admission.track_name)].filter(Boolean).join(' · ') || 'Programme not specified'}</p>
                     <div className="mt-3 flex items-center justify-between text-xs">
                       <span className="text-black/45">Fee: <strong className="capitalize text-black/70">{paymentStatus}</strong></span>
                       <span className="text-black/45">{admission.created_at ? new Date(admission.created_at).toLocaleDateString('en-NG') : '—'}</span>

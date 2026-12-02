@@ -1,6 +1,7 @@
 import { Link, Navigate, useLocation } from "react-router-dom";
 import BrandPanel from "../../components/BrandPanel";
 import { CheckCircleIcon } from "../../components/BoxIcons";
+import { getProgrammeDisplayName } from "../../data/programmes";
 
 export default function ApplicationSubmitted() {
   const location = useLocation();
@@ -21,7 +22,7 @@ export default function ApplicationSubmitted() {
           <h1 className="text-slate-800 text-2xl font-bold mb-3">Application Submitted!</h1>
           <p className="text-slate-500 text-sm leading-relaxed mb-8">
             Thank you, <span className="font-semibold text-slate-700">{studentFirstName}</span>. Your application
-            for {programmeLabel ? <span className="font-semibold text-slate-700">{programmeLabel}</span> : "—"} has
+            for {programmeLabel ? <span className="font-semibold text-slate-700">{getProgrammeDisplayName(programmeLabel)}</span> : "—"} has
             been received. We will contact you at{" "}
             <span className="font-semibold text-slate-700">{guardianEmail}</span> shortly.
           </p>

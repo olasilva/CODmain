@@ -76,7 +76,7 @@ export default function AdminAddStudentModal({ isOpen, onClose }) {
                 name="programme"
                 value={formData.programme}
                 onChange={handleChange}
-                placeholder="e.g. Regular / Music / Mixed"
+                placeholder="e.g. Academic / Vocational / Music"
                 className="w-full px-4 py-2.5 border border-black/15 rounded-lg focus:outline-none focus:border-[#1A73E8] text-sm"
                 required
               />

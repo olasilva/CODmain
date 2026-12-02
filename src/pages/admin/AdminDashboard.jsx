@@ -1,6 +1,7 @@
 // src/pages/admin/AdminDashboard.jsx
 import { getAdminStats } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
+import { getProgrammeDisplayName } from '../../data/programmes';
 
 export default function AdminDashboard() {
   const { data, loading, error } = useFetch(getAdminStats, [], {
@@ -125,7 +126,7 @@ export default function AdminDashboard() {
                 >
                   <td className="py-3 px-2 font-ebrima text-sm">{r.student_name}</td>
                   <td className="py-3 px-2 font-ebrima text-sm">
-                    {[r.course, r.track_name].filter(Boolean).join(' · ') || '—'}
+                    {[r.course && getProgrammeDisplayName(r.course), r.track_name && getProgrammeDisplayName(r.track_name)].filter(Boolean).join(' · ') || '—'}
                   </td>
                   <td className="py-3 px-2 font-ebrima text-xs text-black/60">
                     {new Date(r.created_at).toLocaleDateString('en-NG', {
@@ -190,7 +191,7 @@ export default function AdminDashboard() {
               </div>
               <p className="text-xs text-black/60 font-ebrima mb-1">
                 <i className="bx bx-book-open mr-1" aria-hidden="true" />
-                {[r.course, r.track_name].filter(Boolean).join(' · ') || '—'}
+                {[r.course && getProgrammeDisplayName(r.course), r.track_name && getProgrammeDisplayName(r.track_name)].filter(Boolean).join(' · ') || '—'}
               </p>
               <p className="text-xs text-black/40 font-ebrima">
                 <i className="bx bx-calendar mr-1" aria-hidden="true" />

@@ -12,22 +12,22 @@ import { academy_SESSION } from '../lib/config';
 // ─── Programme options ───
 const PROGRAMMES = [
   {
-    value: 'Music Track',
+    value: 'Academy',
+    label: 'Academy',
+    icon: 'bx-shuffle',
+    desc: 'A balanced academy programme with music lessons',
+  },
+  {
+    value: 'Vocational',
+    label: 'Vocational',
+    icon: 'bx-book-open',
+    desc: 'Learning from Discovery through Basic 5',
+  },
+  {
+    value: 'Music',
     label: 'Music',
     icon: 'bx-music',
     desc: 'Learn to play a musical instrument',
-  },
-  {
-    value: 'Mixed Track',
-    label: 'academy',
-    icon: 'bx-shuffle',
-    desc: 'Combine academys with music lessons',
-  },
-  {
-    value: 'Regular Track',
-    label: 'Vocational',
-    icon: 'bx-book-open',
-    desc: 'academy classes from Discovery to Basic 5',
   },
 ];
 
@@ -196,9 +196,9 @@ export default function Application() {
   }
 
   const showsClass =
-    form.programme === 'Regular Track' || form.programme === 'Mixed Track';
+    form.programme === 'Vocational' || form.programme === 'Academy';
   const showsInstrument =
-    form.programme === 'Music Track' || form.programme === 'Mixed Track';
+    form.programme === 'Music' || form.programme === 'Academy';
 
   const requiredFilled =
     form.studentName &&
@@ -225,10 +225,15 @@ export default function Application() {
 
     try {
       const session = getSession('student') || {};
+      const selectedCourse = [form.regularClass, form.instrument]
+        .filter(Boolean)
+        .join(' + ');
 
       const applicationData = {
         programmeId: form.programme,
-        academyYear: academy_SESSION,
+        trackName: form.programme,
+        course: selectedCourse,
+        academicYear: academy_SESSION,
         personalInfo: {
           fullName: form.studentName,
           dateOfBirth: form.dob,
@@ -244,9 +249,9 @@ export default function Application() {
           comments: form.comments,
           passportUrl,                            // ← passport URL submitted
         },
-        academyInfo: {
+        academicInfo: {
           trackName: form.programme,
-          course: form.programme,
+          course: selectedCourse,
           regularClass: showsClass ? form.regularClass : null,
           instrument: showsInstrument ? form.instrument : null,
         },
@@ -494,12 +499,15 @@ export default function Application() {
                   <i className="bx bx-book-content text-base" aria-hidden="true" />
                 </span>
                 <h2 className="text-[#1A73E8] font-bold font-ebrima">
-                  Choose a Programme
+                  Choose a Track Name
                 </h2>
               </div>
               <div className="h-px bg-black/10 mb-5" />
 
-              <div className="grid sm:grid-cols-3 gap-3">
+              <p className="text-sm text-black/60 font-ebrima mb-4">
+                Choose Academy, Vocational, or Music, then select the related course below.
+              </p>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {PROGRAMMES.map((p) => {
                   const selected = form.programme === p.value;
                   return (
@@ -548,7 +556,7 @@ export default function Application() {
 
               {showsClass && (
                 <div className="mt-6 animate-fadeUp">
-                  <Field label="Select Class" required>
+                  <Field label="Select Course / Class" required>
                     <select
                       required
                       value={form.regularClass}
@@ -574,7 +582,7 @@ export default function Application() {
 
               {showsInstrument && (
                 <div className="mt-6 animate-fadeUp">
-                  <Field label="Select Instrument" required>
+                  <Field label="Select Course / Instrument" required>
                     <select
                       required
                       value={form.instrument}

@@ -9,6 +9,7 @@ import {
   approveStudentIdCardRequest,
 } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
+import { getProgrammeDisplayName } from '../../data/programmes';
 
 const ID_CARD_APP_URL = 'https://clanofdavid-certificate.vercel.app';
 
@@ -530,7 +531,7 @@ export default function AdminStudentProfile() {
               <div key={a.id} className="flex items-center justify-between p-4 border border-black/10 rounded-xl">
                 <div>
                   <div className="font-bold text-black">
-                    {a.course} · {a.track_name}
+                    {getProgrammeDisplayName(a.course)} · {getProgrammeDisplayName(a.track_name)}
                   </div>
                   <div className="text-xs text-black/50 mt-0.5">
                     {a.academy_year} · Applied{' '}

@@ -116,7 +116,7 @@ export default function Hero() {
             className="droplet mt-6 text-slate-600 text-base md:text-lg max-w-md relative"
             style={{ animationDelay: '400ms' }}
           >
-            A christ-centred primary school offering Music, Regular, and Mixed
+            A christ-centred primary school offering Academic, Vocational, and Music
             programmes for every child's unique potential
           </p>
 

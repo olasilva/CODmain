@@ -11,6 +11,7 @@ import {
   planPriceTag,
 } from '../../data/pricing';
 import { isLoggedIn, getSession } from '../../lib/api';
+import { getProgrammeDisplayName } from '../../data/programmes';
 
 export default function CourseSelection() {
   const location = useLocation();
@@ -111,7 +112,7 @@ export default function CourseSelection() {
                   Programme selected
                 </p>
                 <p className="text-[#1A73E8] font-bold truncate font-ebrima">
-                  {trackName}
+                  {getProgrammeDisplayName(trackName)}
                   {formData?.regularClass && (
                     <span className="text-black/50 font-normal">
                       {' · '}{formData.regularClass}

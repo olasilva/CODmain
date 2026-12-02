@@ -52,6 +52,11 @@ export default function StaffDashboard() {
 
         if (statsRes.status === 'fulfilled') {
           setStats((s) => ({ ...s, ...(statsRes.value?.stats || {}) }));
+        } else {
+          setError(
+            statsRes.reason?.message ||
+              'Failed to load staff dashboard statistics'
+          );
         }
 
         if (attRes.status === 'fulfilled') {
@@ -80,6 +85,7 @@ export default function StaffDashboard() {
     'Teacher'
   ).split(' ')[0];
 
+  const assignedLevels = Array.isArray(me?.staff_levels) ? me.staff_levels : [];
   const attendanceRate = attendance?.rate ?? 0;
 
   const statCards = [
@@ -408,11 +414,11 @@ export default function StaffDashboard() {
                 <i className="bx bx-book text-lg sm:text-xl" aria-hidden="true" />
               </span>
               <h2 className="text-base sm:text-lg font-bold text-black font-ebrima truncate">
-                Your classes
+                Your teaching assignments
               </h2>
             </div>
             <span className="text-xs text-black/40 font-ebrima shrink-0">
-              {classes.length} assigned
+              {classes.length} classes · {assignedLevels.length} levels
             </span>
           </div>
 
@@ -420,16 +426,36 @@ export default function StaffDashboard() {
             <div className="text-sm text-black/40">Loading…</div>
           ) : classes.length === 0 ? (
             <div className="py-6 text-center">
-              <i
-                className="bx bx-book-open text-4xl text-black/15"
-                aria-hidden="true"
-              />
-              <p className="mt-2 text-sm text-black/50 font-ebrima">
-                No classes assigned yet
-              </p>
-              <p className="text-xs text-black/40 mt-1">
-                Ask the admin to assign you to a class.
-              </p>
+              {assignedLevels.length > 0 ? (
+                <>
+                  <p className="text-sm text-black/50 font-ebrima mb-3">
+                    Students assigned by your teaching levels:
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {assignedLevels.map((level) => (
+                      <span
+                        key={level}
+                        className="rounded-full bg-[#F5F9FF] border border-[#1A73E8]/15 px-3 py-1.5 text-xs font-bold text-[#1A73E8]"
+                      >
+                        {level}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <i
+                    className="bx bx-book-open text-4xl text-black/15"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-2 text-sm text-black/50 font-ebrima">
+                    No classes or teaching levels assigned yet
+                  </p>
+                  <p className="text-xs text-black/40 mt-1">
+                    Ask the admin to assign your classes or student levels.
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">

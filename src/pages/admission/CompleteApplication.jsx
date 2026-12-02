@@ -139,7 +139,9 @@ export default function CompleteApplication() {
       // Prepare application data for the backend
       const applicationData = {
         programmeId: "prog-1", // You should get this from the course selection
-        academyYear: academy_SESSION,
+        trackName,
+        course,
+        academicYear: academy_SESSION,
         personalInfo: {
           fullName: form.studentName,
           dateOfBirth: form.dob,
@@ -152,7 +154,7 @@ export default function CompleteApplication() {
           homeAddress: form.homeAddress,
           medicalNotes: form.medicalNotes,
         },
-        academyInfo: {
+        academicInfo: {
           trackName: trackName,
           course: course,
           regularClass: form.regularClass || null,

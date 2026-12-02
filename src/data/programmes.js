@@ -1,9 +1,10 @@
 // src/data/programmes.js
 
-// ACADEMY: Primary/Nursery Academic Levels
-export const academyTrack = {
-  slug: "mixed-track", 
-  name: "Academy", 
+// ACADEMIC: Primary/Nursery Academic Levels
+export const academicTrack = {
+  slug: "academic",
+  legacySlugs: ["mixed-track"],
+  name: "Academic",
   tagline: "A nurturing academic curriculum from Discovery through Basic 5, building confident and curious learners.",
   icon: "book", 
   theme: "blue", // For the dark blue gradient in your screenshot
@@ -39,11 +40,12 @@ export const academyTrack = {
   ],
 };
 
-// VOCATIONAL: Musical Skills & Instruments
+// VOCATIONAL: Practical Musical Skills & Instruments
 export const vocationalTrack = {
-  slug: "regular-track", 
+  slug: "vocational",
+  legacySlugs: ["regular-track"],
   name: "Vocational", 
-  tagline: "The best of both worlds — a perfectly balanced curriculum that combines musical excellence with core academic achievement.",
+  tagline: "Build practical musical skills through focused tuition in voice and instruments.",
   icon: "music-note", 
   theme: "purple", // For the purple gradient in your screenshot
   courses: [
@@ -94,4 +96,22 @@ export const adultEducationTrack = {
 };
 
 // Order they appear on the Programmes page
-export const tracks = [academyTrack, vocationalTrack, musicTrack, adultEducationTrack];
+export const tracks = [academicTrack, vocationalTrack, musicTrack, adultEducationTrack];
+
+const programmeNameAliases = {
+  academy: "Academy",
+  academic: "Academy",
+  "mixed track": "Academy",
+  mixed: "Academy",
+  vocational: "Vocational",
+  "regular track": "Vocational",
+  regular: "Vocational",
+  music: "Music",
+  "music track": "Music",
+  "adult education": "Adult Education",
+};
+
+export function getProgrammeDisplayName(name) {
+  if (typeof name !== "string") return name;
+  return programmeNameAliases[name.trim().toLowerCase()] || name;
+}

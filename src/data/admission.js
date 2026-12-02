@@ -4,18 +4,9 @@
 
 export const admissionTracks = [
   {
-    id: "music",
-    name: "Music",
-    description: "Choose one instrument or vocal course",
-    courses: [
-      "Piano", "Guitars", "Ukulele", "Violin", "Viola", "Cello",
-      "Flute", "Saxophone", "Trumpet", "Drums", "Vocals",
-    ],
-  },
-  {
     id: "mixed",
-    name: "academy",
-    description: "Combined academy programme",
+    name: "Academic",
+    description: "Academic learning with music lessons",
     courses: ["Vocals & Piano"],
   },
   {
@@ -32,6 +23,23 @@ export const admissionTracks = [
       "Basic 3",
       "Basic 4",
       "Basic 5",
+    ],
+  },
+  {
+    id: "music",
+    name: "Music",
+    description: "Choose one instrument or vocal course",
+    courses: [
+      "Piano", "Guitars", "Ukulele", "Violin", "Viola", "Cello",
+      "Flute", "Saxophone", "Trumpet", "Drums", "Vocals",
+    ],
+  },
+  {
+    id: "adult-education",
+    name: "Adult Education",
+    description: "Flexible music lessons for adult learners",
+    courses: [
+      "Piano", "Guitars", "Violin", "Drums", "Saxophone", "Trumpet", "Vocals",
     ],
   },
 ];

@@ -67,11 +67,17 @@ export default function StaffStudents() {
                 <td className="py-3 px-5 font-mono text-xs text-[#1A73E8] font-bold">{s.student_id}</td>
                 <td className="py-3 px-5">
                   <div className="flex flex-wrap gap-1">
-                    {s.classes.map((c) => (
-                      <span key={c.id} className="px-2 py-0.5 bg-blue-50 text-[#1A73E8] rounded text-xs font-bold">
-                        {c.title || c.subject}
-                      </span>
-                    ))}
+                    {s.classes.length > 0
+                      ? s.classes.map((c) => (
+                          <span key={c.id} className="px-2 py-0.5 bg-blue-50 text-[#1A73E8] rounded text-xs font-bold">
+                            {c.title || c.subject}
+                          </span>
+                        ))
+                      : (s.regular_class || s.instrument) && (
+                          <span className="px-2 py-0.5 bg-blue-50 text-[#1A73E8] rounded text-xs font-bold">
+                            {s.regular_class || s.instrument}
+                          </span>
+                        )}
                   </div>
                 </td>
                 <td className="py-3 px-5 text-right">

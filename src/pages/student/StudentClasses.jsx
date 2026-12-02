@@ -8,6 +8,7 @@ import {
   getProgrammes,
   getStudentSessions,
 } from '../../lib/api';
+import { getProgrammeDisplayName } from '../../data/programmes';
 
 const POLL_INTERVAL = 30000;
 
@@ -685,7 +686,7 @@ export default function StudentClasses() {
                         </p>
                         {s.track_name && (
                           <p className="text-xs text-black/50 mt-1 truncate">
-                            {s.track_name}
+                            {getProgrammeDisplayName(s.track_name)}
                           </p>
                         )}
                         <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-[#1A73E8]">
