@@ -8,6 +8,7 @@ import { COUNTRIES } from '../data/countries';
 import { startAdmission, getSession, isLoggedIn } from '../lib/api';
 import { API_URL } from '../lib/config';
 import { academy_SESSION } from '../lib/config';
+import { ACADEMIC_CLASS_NAMES } from '../data/subjects';
 
 // ─── Programme options ───
 const PROGRAMMES = [
@@ -32,17 +33,7 @@ const PROGRAMMES = [
 ];
 
 // ─── Regular Track classes ───
-const REGULAR_CLASSES = [
-  'Discovery',
-  'Pre Nursery',
-  'Nursery 1',
-  'Nursery 2',
-  'Basic 1',
-  'Basic 2',
-  'Basic 3',
-  'Basic 4',
-  'Basic 5',
-];
+const REGULAR_CLASSES = ACADEMIC_CLASS_NAMES;
 
 // ─── Music Track instruments ───
 const INSTRUMENTS = [

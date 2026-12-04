@@ -10,6 +10,7 @@ import {
 } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
 import { getProgrammeDisplayName } from '../../data/programmes';
+import { ACADEMIC_CLASS_NAMES } from '../../data/subjects';
 
 const ID_CARD_APP_URL = 'https://clanofdavid-certificate.vercel.app';
 
@@ -439,13 +440,17 @@ export default function AdminStudentProfile() {
           <form onSubmit={handleSaveClass} className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="flex-1 text-sm font-semibold text-black/70">
               Class
-              <input
+              <select
                 value={classDraft}
                 onChange={(event) => setClassDraft(event.target.value)}
-                placeholder="e.g. Basic 3"
                 className="mt-1.5 h-11 w-full rounded-lg border border-black/20 px-3 text-sm outline-none focus:border-[#1A73E8] focus:ring-2 focus:ring-[#1A73E8]/15"
                 required
-              />
+              >
+                <option value="" disabled>Select a class</option>
+                {ACADEMIC_CLASS_NAMES.map((className) => (
+                  <option key={className} value={className}>{className}</option>
+                ))}
+              </select>
             </label>
             <div className="flex gap-2">
               <button type="submit" disabled={savingClass} className="h-11 rounded-lg bg-[#1A73E8] px-4 text-sm font-bold text-white disabled:opacity-60">

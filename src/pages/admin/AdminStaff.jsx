@@ -14,19 +14,10 @@ import {
 } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
 import Avatar from '../../components/Avatar';
+import { ACADEMIC_CLASS_NAMES } from '../../data/subjects';
 
 // ─── Category definitions ───
-const REGULAR_LEVELS = [
-  'Discovery',
-  'Pre Nursery',
-  'Nursery 1',
-  'Nursery 2',
-  'Basic 1',
-  'Basic 2',
-  'Basic 3',
-  'Basic 4',
-  'Basic 5',
-];
+const REGULAR_LEVELS = ACADEMIC_CLASS_NAMES;
 
 const MUSIC_LEVELS = [
   'Piano',

@@ -216,6 +216,7 @@ const REGULAR_TRACK_SUBJECTS = {
     'Phonics',
     'Handwriting',
     'Rhymes',
+    'French',
   ],
   'Basic 1': [
     'Mathematics',
@@ -266,6 +267,7 @@ const REGULAR_TRACK_SUBJECTS = {
     'Social Studies',
     'Civic Education',
     'History',
+    'Handwriting',
   ],
   'Basic 4': [
     'Mathematics',
@@ -284,6 +286,7 @@ const REGULAR_TRACK_SUBJECTS = {
     'Social Studies',
     'Civic Education',
     'History',
+    'Handwriting',
   ],
   'Basic 5': [
     'Mathematics',
@@ -302,6 +305,7 @@ const REGULAR_TRACK_SUBJECTS = {
     'Social Studies',
     'Civic Education',
     'History',
+    'Handwriting',
   ],
 };
 

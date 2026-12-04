@@ -1,5 +1,6 @@
 // src/pages/admin/components/AdminAddStudentModal.jsx
 import React, { useState } from 'react';
+import { ACADEMIC_CLASS_NAMES } from '../../../data/subjects';
 
 export default function AdminAddStudentModal({ isOpen, onClose }) {
   const [formData, setFormData] = useState({
@@ -56,15 +57,18 @@ export default function AdminAddStudentModal({ isOpen, onClose }) {
             </div>
             <div>
               <label className="block text-sm text-black/60 font-ebrima mb-1">Class *</label>
-              <input
-                type="text"
+              <select
                 name="class"
                 value={formData.class}
                 onChange={handleChange}
-                placeholder="e.g. Basic 3"
                 className="w-full px-4 py-2.5 border border-black/15 rounded-lg focus:outline-none focus:border-[#1A73E8] text-sm"
                 required
-              />
+              >
+                <option value="" disabled>Select a class</option>
+                {ACADEMIC_CLASS_NAMES.map((className) => (
+                  <option key={className} value={className}>{className}</option>
+                ))}
+              </select>
             </div>
           </div>
 

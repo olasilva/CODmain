@@ -1,6 +1,7 @@
 // src/pages/RegularTrack.jsx
 import ProgrammeBreadcrumb from '../components/ProgrammeBreadcrumb'
 import ProgrammeCTA from '../components/ProgrammeCTA'
+import { CLASS_SUBJECTS } from '../data/subjects'
 
 const legend = [
   { label: 'Foundation', dot: 'bg-cod-pink' },
@@ -16,7 +17,7 @@ const levels = [
     tagClass: 'bg-cod-pink/10 text-cod-pink',
     icon: 'bx-bulb',
     desc: 'Creative exploration and learning readiness programme for early learners.',
-    subjects: ['Numeracy', 'Literacy', 'Physical and Social Development (P S D)', 'Creative Development', 'Knowledge and Understanding of the World (K U W)', 'Rhymes'],
+    subjects: CLASS_SUBJECTS.Discovery,
   },
   {
     title: 'Pre Nursery',
@@ -25,7 +26,7 @@ const levels = [
     tagClass: 'bg-cod-pink/10 text-cod-pink',
     icon: 'bx-child',
     desc: 'Foundational early childhood learning that builds confidence, routine, and curiosity.',
-    subjects: ['Numeracy', 'Literacy', 'Basic Science', 'Social Value', 'Health Habit', 'C R S', 'Creative Art', 'Rhymes'],
+    subjects: CLASS_SUBJECTS['Pre Nursery'],
   },
   {
     title: 'Nursery 1',
@@ -34,7 +35,7 @@ const levels = [
     tagClass: 'bg-emerald-500/10 text-emerald-600',
     icon: 'bx-shapes',
     desc: 'Structured play-based learning introducing letters, numbers, and creativity.',
-    subjects: ['Numeracy', 'Literacy', 'Basic Science', 'Social Value', 'Health Habit', 'C R S', 'Creative Art', 'Music', 'Phonics', 'Handwriting', 'Rhymes'],
+    subjects: CLASS_SUBJECTS['Nursery 1'],
   },
   {
     title: 'Nursery 2',
@@ -43,7 +44,7 @@ const levels = [
     tagClass: 'bg-emerald-500/10 text-emerald-600',
     icon: 'bx-shapes',
     desc: 'Advanced nursery curriculum preparing children for primary education.',
-    subjects: ['Numeracy', 'Literacy', 'Basic Science', 'Social Value', 'Health Habit', 'C R S', 'Creative Art', 'Music', 'Phonics', 'Handwriting', 'Rhymes'],
+    subjects: CLASS_SUBJECTS['Nursery 2'],
   },
   {
     title: 'Basic 1',
@@ -52,7 +53,7 @@ const levels = [
     tagClass: 'bg-cod-blue/10 text-cod-blue',
     icon: 'bx-book',
     desc: 'Foundational lower basic learning with strong literacy, numeracy, and creativity.',
-    subjects: ['Mathematics', 'English Language', 'Basic Science', 'Social Value', 'C R S', 'Creative Art', 'Phonics', 'Music', 'French', 'Basic Technology', 'Information Technology', 'Social Studies', 'Civic Education', 'Handwriting'],
+    subjects: CLASS_SUBJECTS['Basic 1'],
   },
   {
     title: 'Basic 2',
@@ -61,7 +62,7 @@ const levels = [
     tagClass: 'bg-cod-blue/10 text-cod-blue',
     icon: 'bx-book',
     desc: 'Building on early core subjects with wider practical and creative exposure.',
-    subjects: ['Mathematics', 'English Language', 'Basic Science', 'Social Value', 'C R S', 'Cultural and Creative Art (C C A)', 'Phonics', 'Music', 'French', 'Basic Technology', 'Information Technology', 'Social Studies', 'Civic Education', 'Handwriting'],
+    subjects: CLASS_SUBJECTS['Basic 2'],
   },
   {
     title: 'Basic 3',
@@ -70,7 +71,7 @@ const levels = [
     tagClass: 'bg-cod-blue/10 text-cod-blue',
     icon: 'bx-book-open',
     desc: 'Intermediate study across analytical, creative, and foundational skills.',
-    subjects: ['Mathematics', 'Quantitative Reasoning', 'English Language', 'Verbal Reasoning', 'Basic Science', 'C R S', 'Cultural and Creative Art (C C A)', 'Physical and Health Education (P H E)', 'Music', 'Agricultural Studies', 'French', 'Basic Technology', 'Information Technology', 'Social Studies', 'Civic Education', 'History'],
+    subjects: CLASS_SUBJECTS['Basic 3'],
   },
   {
     title: 'Basic 4',
@@ -79,7 +80,7 @@ const levels = [
     tagClass: 'bg-cod-blue/10 text-cod-blue',
     icon: 'bx-book-open',
     desc: 'Strengthening analytical thinking and broad academic content across key disciplines.',
-    subjects: ['Mathematics', 'Quantitative Reasoning', 'English Language', 'Verbal Reasoning', 'Basic Science', 'C R S', 'Cultural and Creative Art (C C A)', 'Physical and Health Education (P H E)', 'Music', 'Agricultural Studies', 'French', 'Basic Technology', 'Information Technology', 'Social Studies', 'Civic Education', 'History'],
+    subjects: CLASS_SUBJECTS['Basic 4'],
   },
   {
     title: 'Basic 5',
@@ -88,7 +89,7 @@ const levels = [
     tagClass: 'bg-cod-blue/10 text-cod-blue',
     icon: 'bx-book-reader',
     desc: 'Comprehensive upper basic programme with deeper reasoning and subject mastery.',
-    subjects: ['Mathematics', 'Quantitative Reasoning', 'English Language', 'Verbal Reasoning', 'Basic Science', 'C R S', 'Cultural and Creative Art (C C A)', 'Physical and Health Education (P H E)', 'Music', 'Agricultural Studies', 'French', 'Basic Technology', 'Information Technology', 'Social Studies', 'Civic Education', 'History'],
+    subjects: CLASS_SUBJECTS['Basic 5'],
   },
 ];
 

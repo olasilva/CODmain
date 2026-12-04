@@ -35,7 +35,7 @@ export const academicTrack = {
       name: "Nursery 2", 
       level: "Nursery",
       description: "Advanced nursery curriculum preparing children for primary education.",
-      subjects: ["Numeracy", "Literacy", "Basic Science", "Social Value", "Health Habit", "C R S", "Creative Art", "Music", "Phonics", "Handwriting", "Rhymes"]
+      subjects: ["Numeracy", "Literacy", "Basic Science", "Social Value", "Health Habit", "C R S", "Creative Art", "Music", "Phonics", "Handwriting", "Rhymes", "French"]
     },
   ],
 };
