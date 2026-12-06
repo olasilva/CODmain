@@ -877,6 +877,17 @@ export async function getStaffAssignments() {
   return request("/staff/assignments");
 }
 
+export async function getStaffClassCourses(classId) {
+  return request(`/staff/classes/${classId}/courses`);
+}
+
+export async function updateStaffClassCourses(classId, courses) {
+  return request(`/staff/classes/${classId}/courses`, {
+    method: "PUT",
+    body: JSON.stringify({ courses, courseIds: courses }),
+  });
+}
+
 export async function createStaffAssignment(data) {
   return request("/staff/assignments", {
     method: "POST",
@@ -1298,6 +1309,8 @@ export default {
   submitStudentScores,
   submitStudentResults,
   getStaffAssignments,
+  getStaffClassCourses,
+  updateStaffClassCourses,
   createStaffAssignment,
   getStaffSubmissions,
   getStaffInbox,

@@ -1,6 +1,11 @@
 // src/pages/staff/StaffCourses.jsx
 import { useEffect, useMemo, useState } from 'react';
-import { getStaffMe, getStaffAssignments } from '../../lib/api';
+import {
+  getStaffMe,
+  getStaffAssignments,
+  updateStaffClassCourses,
+} from '../../lib/api';
+import { ACADEMIC_CLASS_NAMES, CLASS_SUBJECTS } from '../../data/subjects';
 
 const MUSIC_KEYWORDS = [
   'music', 'piano', 'keyboard', 'guitar', 'bass', 'violin', 'cello',
@@ -23,6 +28,9 @@ function classifyCourse(cls) {
 export default function StaffCourses() {
   const [me, setMe] = useState(null);
   const [courses, setCourses] = useState([]);
+  const [selectedByClass, setSelectedByClass] = useState({});
+  const [savingClassId, setSavingClassId] = useState(null);
+  const [savedClassId, setSavedClassId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -33,13 +41,27 @@ export default function StaffCourses() {
           getStaffMe(),
           getStaffAssignments(),
         ]);
-        if (meRes.status === 'fulfilled') setMe(meRes.value?.user || null);
+        if (meRes.status === 'fulfilled') {
+          setMe(meRes.value?.user || null);
+          if (Array.isArray(meRes.value?.classes) && meRes.value.classes.length) {
+            setCourses(meRes.value.classes.filter((item) => item.id));
+          }
+        }
         if (coursesRes.status === 'fulfilled') {
           const list =
             coursesRes.value?.classes ||
             coursesRes.value?.assignments ||
             [];
-          setCourses(list.filter((c) => c.id));
+          const classList = list
+            .map((item) =>
+              coursesRes.value?.classes ? item : item.class
+            )
+            .filter(
+              (item, index, all) =>
+                item?.id &&
+                all.findIndex((candidate) => candidate?.id === item.id) === index
+            );
+          setCourses(classList);
         }
       } catch (err) {
         setError(err.message || 'Failed to load courses');
@@ -48,6 +70,47 @@ export default function StaffCourses() {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (!courses.length) return;
+    const staffId =
+      me?.id ||
+      me?.staff_id ||
+      'current';
+    let localSelections = {};
+    try {
+      localSelections =
+        JSON.parse(
+          localStorage.getItem(`cod-staff-class-courses-${staffId}`)
+        ) || {};
+    } catch {
+      localSelections = {};
+    }
+
+    const selections = {};
+    courses.forEach((classItem) => {
+      const classId = String(classItem.id);
+      const serverCourses =
+        classItem.courses ||
+        classItem.course_names ||
+        classItem.subjects ||
+        classItem.courseIds ||
+        [];
+      const savedCourses =
+        localSelections[classId] ||
+        (Array.isArray(serverCourses)
+          ? serverCourses
+              .map((item) =>
+                typeof item === 'string'
+                  ? item
+                  : item.title || item.name || item.subject
+              )
+              .filter(Boolean)
+          : []);
+      selections[classId] = savedCourses;
+    });
+    setSelectedByClass(selections);
+  }, [courses, me]);
 
   const staffCategory = (me?.staff_category || '').toLowerCase();
 
@@ -65,6 +128,92 @@ export default function StaffCourses() {
   const trackLabel = staffCategory
     ? staffCategory.charAt(0).toUpperCase() + staffCategory.slice(1)
     : '';
+
+  const getCourseOptions = (classItem) => {
+    const className =
+      classItem.title ||
+      classItem.subject ||
+      classItem.name ||
+      classItem.regular_class ||
+      '';
+
+    let subjects = [];
+    const exactClass = ACADEMIC_CLASS_NAMES.find(
+      (name) => className.toLowerCase().includes(name.toLowerCase())
+    );
+    if (exactClass) subjects = CLASS_SUBJECTS[exactClass] || [];
+
+    const musicCourses = [
+      'Piano',
+      'Guitars',
+      'Ukulele',
+      'Violin',
+      'Viola',
+      'Cello',
+      'Flute',
+      'Saxophone',
+      'Trumpet',
+      'Drums',
+      'Vocals',
+    ];
+
+    if (staffCategory.includes('music')) return musicCourses;
+    if (staffCategory.includes('mixed')) {
+      return [...new Set([...subjects, ...musicCourses])];
+    }
+    return subjects.length ? subjects : musicCourses;
+  };
+
+  const toggleCourse = (classId, courseName) => {
+    setSavedClassId(null);
+    setSelectedByClass((current) => {
+      const selected = current[classId] || [];
+      return {
+        ...current,
+        [classId]: selected.includes(courseName)
+          ? selected.filter((name) => name !== courseName)
+          : [...selected, courseName],
+      };
+    });
+  };
+
+  const saveClassCourses = async (classItem) => {
+    const classId = String(classItem.id);
+    const selected = selectedByClass[classId] || [];
+    const staffId = me?.id || me?.staff_id || 'current';
+    setSavingClassId(classId);
+    setSavedClassId(null);
+    setError('');
+
+    let localSelections = {};
+    try {
+      localSelections =
+        JSON.parse(
+          localStorage.getItem(`cod-staff-class-courses-${staffId}`)
+        ) || {};
+    } catch {
+      localSelections = {};
+    }
+    localSelections[classId] = selected;
+    localStorage.setItem(
+      `cod-staff-class-courses-${staffId}`,
+      JSON.stringify(localSelections)
+    );
+
+    try {
+      await updateStaffClassCourses(classItem.id, selected);
+    } catch (err) {
+      if (err.status !== 404) {
+        setError(
+          err.message ||
+            'Courses were saved locally but could not be synced to the server.'
+        );
+      }
+    } finally {
+      setSavingClassId(null);
+      setSavedClassId(classId);
+    }
+  };
 
   if (loading) {
     return (
@@ -125,54 +274,95 @@ export default function StaffCourses() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {visible.map((c) => {
             const kind = classifyCourse(c);
+            const classId = String(c.id);
+            const selected = selectedByClass[classId] || [];
+            const options = getCourseOptions(c);
             return (
               <div
                 key={c.id}
-                className="bg-white rounded-2xl border border-black/10 p-5 flex flex-col"
+                className="bg-white rounded-2xl border border-black/10 p-5 sm:p-6 flex flex-col"
               >
-                <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl mb-3 ${
-                    kind === 'music'
-                      ? 'bg-purple-100 text-purple-700'
-                      : 'bg-blue-100 text-blue-700'
-                  }`}
-                >
-                  <i
-                    className={`bx ${
-                      kind === 'music' ? 'bx-music' : 'bx-book'
-                    } text-xl`}
-                    aria-hidden="true"
-                  />
-                </span>
-                <h3 className="font-bold text-black font-ebrima text-base leading-tight">
-                  {c.title || c.subject || 'Course'}
-                </h3>
-                {c.subject && c.subject !== c.title && (
-                  <p className="text-xs text-black/50 mt-1">{c.subject}</p>
-                )}
-                {c.schedule && (
-                  <p className="text-xs text-black/60 mt-2 inline-flex items-center gap-1.5">
+                <div className="flex items-start gap-3 mb-4">
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      kind === 'music'
+                        ? 'bg-purple-100 text-purple-700'
+                        : 'bg-blue-100 text-blue-700'
+                    }`}
+                  >
                     <i
-                      className="bx bx-time text-[#1A73E8]"
+                      className={`bx ${
+                        kind === 'music' ? 'bx-music' : 'bx-book'
+                      } text-xl`}
                       aria-hidden="true"
                     />
-                    {c.schedule}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-black font-ebrima text-lg leading-tight">
+                      {c.title || c.subject || c.name || 'Class'}
+                    </h3>
+                    <p className="text-xs text-black/50 mt-1">
+                      Select the courses you teach in this class
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 mb-5">
+                  {options.map((courseName) => {
+                    const checked = selected.includes(courseName);
+                    return (
+                      <label
+                        key={courseName}
+                        className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm cursor-pointer transition ${
+                          checked
+                            ? 'border-[#1A73E8] bg-[#F5F9FF] text-[#1A73E8] font-bold'
+                            : 'border-black/10 bg-white text-black/65 hover:border-black/25'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleCourse(classId, courseName)}
+                          className="h-4 w-4 accent-[#1A73E8]"
+                        />
+                        <span>{courseName}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {selected.length > 0 && (
+                  <p className="text-xs text-black/45 mb-3">
+                    {selected.length} course{selected.length === 1 ? '' : 's'} selected
                   </p>
                 )}
-                <span
-                  className={`mt-4 self-start text-[10px] font-bold uppercase tracking-wider rounded-full px-2.5 py-1 ${
-                    kind === 'music'
-                      ? 'bg-purple-50 text-purple-700'
-                      : kind === 'regular'
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'bg-black/5 text-black/50'
-                  }`}
+
+                <button
+                  type="button"
+                  onClick={() => saveClassCourses(c)}
+                  disabled={savingClassId === classId}
+                  className="mt-auto h-10 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1A73E8] text-white text-sm font-bold disabled:opacity-60"
                 >
-                  {kind === 'unknown' ? 'General' : kind}
-                </span>
+                  {savingClassId === classId ? (
+                    <>
+                      <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                      Saving…
+                    </>
+                  ) : savedClassId === classId ? (
+                    <>
+                      <i className="bx bx-check text-lg" aria-hidden="true" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <i className="bx bx-save text-lg" aria-hidden="true" />
+                      Save courses
+                    </>
+                  )}
+                </button>
               </div>
             );
           })}
