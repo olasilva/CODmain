@@ -9,12 +9,54 @@ import {
   submitStudentResults,
 } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
+import { ACADEMIC_CLASS_NAMES, CLASS_SUBJECTS } from '../../data/subjects';
 
-const SUBJECTS = [
-  'Mathematics', 'English Language', 'Basic Science', 'Social Studies',
-  'C.R.S', 'C.C.A', 'P.H.E', 'French', 'Music', 'Basic Tech',
-  'Information Tech', 'Home Economics', 'Civic Education', 'Handwriting',
-];
+const CLASS_ALIASES = {
+  'Pre Nursery': ['prenursery'],
+  'Nursery 1': ['nurseryone'],
+  'Nursery 2': ['nurserytwo'],
+  'Basic 1': ['basicone'],
+  'Basic 2': ['basictwo'],
+  'Basic 3': ['basicthree'],
+  'Basic 4': ['basicfour'],
+  'Basic 5': ['basicfive'],
+};
+
+function getStudentAcademicClass(student) {
+  if (!student) return '';
+  const candidates = [
+    student.regular_class,
+    student.class_name,
+    student.className,
+    student.academic_class,
+    student.grade_level,
+    student.gradeLevel,
+    student.current_class,
+    student.class,
+    student.admission?.regular_class,
+    student.admission?.class_name,
+    ...(Array.isArray(student.classes)
+      ? student.classes.map((item) =>
+          typeof item === 'string' ? item : item.title || item.subject || ''
+        )
+      : []),
+  ].filter(Boolean);
+
+  return (
+    ACADEMIC_CLASS_NAMES.find((className) => {
+      const normalizedClass = className.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const aliases = CLASS_ALIASES[className] || [];
+      return candidates.some((candidate) =>
+        [normalizedClass, ...aliases].some((classAlias) =>
+          String(candidate)
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '')
+            .startsWith(classAlias)
+        )
+      );
+    }) || ''
+  );
+}
 
 // ─── Category helpers ───
 
@@ -84,9 +126,16 @@ function studentMatchesStaffCategory(student, staffCat) {
 export default function StaffGrading() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [studentId, setStudentId] = useState(searchParams.get('student') || '');
+  const [className, setClassName] = useState('');
   const [session, setSession] = useState('2024/2025');
   const [term, setTerm] = useState('Third Term');
   const [staffCategory, setStaffCategory] = useState('');
+  const [form, setForm] = useState({
+    subject: '',
+    ca1: '',
+    ca2: '',
+    exam: '',
+  });
 
   // Load the staff's own category
   useEffect(() => {
@@ -117,10 +166,38 @@ export default function StaffGrading() {
     );
   }, [rawStudents, staffCategory]);
 
+  const classStudents = useMemo(
+    () =>
+      className
+        ? students.filter((student) => {
+            const studentClass = getStudentAcademicClass(student);
+            return !studentClass || studentClass === className;
+          })
+        : students,
+    [students, className]
+  );
+
+  const classSubjects = className ? CLASS_SUBJECTS[className] || [] : [];
+
+  useEffect(() => {
+    if (!studentId || className) return;
+    const selectedStudent = students.find(
+      (student) => String(student.id) === studentId
+    );
+    const studentClass = getStudentAcademicClass(selectedStudent);
+    if (studentClass) {
+      setClassName(studentClass);
+      setForm((current) => ({
+        ...current,
+        subject: CLASS_SUBJECTS[studentClass]?.[0] || '',
+      }));
+    }
+  }, [studentId, students, className]);
+
   // If the selected student was filtered out, clear the selection
   useEffect(() => {
     if (!studentId) return;
-    if (!students.some((s) => s.id === studentId)) {
+    if (!students.some((s) => String(s.id) === studentId)) {
       setStudentId('');
       setSearchParams({});
     }
@@ -138,23 +215,31 @@ export default function StaffGrading() {
       (r) => r.session === session && r.term === term
     ) || null;
 
-  const [form, setForm] = useState({
-    subject: SUBJECTS[0],
-    ca1: '',
-    ca2: '',
-    exam: '',
-  });
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
   const handleSelectStudent = (id) => {
     setStudentId(id);
     setSearchParams(id ? { student: id } : {});
+    const selectedStudent = students.find(
+      (student) => String(student.id) === id
+    );
+    const studentClass = getStudentAcademicClass(selectedStudent);
+    if (studentClass) {
+      setClassName(studentClass);
+      setForm((current) => ({
+        ...current,
+        subject: CLASS_SUBJECTS[studentClass]?.[0] || '',
+        ca1: '',
+        ca2: '',
+        exam: '',
+      }));
+    }
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!studentId) return;
+    if (!studentId || !className || !form.subject) return;
     setSaving(true);
     setSavedMsg('');
     try {
@@ -231,7 +316,42 @@ export default function StaffGrading() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-black/10 p-5 mb-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="bg-white rounded-2xl border border-black/10 p-5 mb-6 grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div>
+          <label className="block text-xs font-bold text-black/60 uppercase mb-1.5">
+            Class
+          </label>
+          <select
+            value={className}
+            onChange={(e) => {
+              const nextClass = e.target.value;
+              setClassName(nextClass);
+              setForm((current) => ({
+                ...current,
+                subject: CLASS_SUBJECTS[nextClass]?.[0] || '',
+                ca1: '',
+                ca2: '',
+                exam: '',
+              }));
+                      const selectedStudent = students.find(
+                        (student) => String(student.id) === studentId
+              );
+              const studentClass = getStudentAcademicClass(selectedStudent);
+              if (studentClass && studentClass !== nextClass) {
+                setStudentId('');
+                setSearchParams({});
+              }
+            }}
+            className="w-full h-11 px-3 border border-black/15 rounded-xl text-sm"
+          >
+            <option value="">Select class…</option>
+            {ACADEMIC_CLASS_NAMES.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
         <div>
           <label className="block text-xs font-bold text-black/60 uppercase mb-1.5">
             Student
@@ -242,7 +362,7 @@ export default function StaffGrading() {
             className="w-full h-11 px-3 border border-black/15 rounded-xl text-sm"
           >
             <option value="">Select student…</option>
-            {students.map((s) => (
+            {classStudents.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.fullName} ({s.student_id})
               </option>
@@ -254,14 +374,14 @@ export default function StaffGrading() {
               category
             </p>
           )}
-          {students.length === 0 && rawStudents.length === 0 && (
+          {classStudents.length === 0 && rawStudents.length === 0 && (
             <p className="text-[11px] text-black/40 mt-1.5">
               No students assigned yet.
             </p>
           )}
-          {students.length === 0 && rawStudents.length > 0 && (
+          {classStudents.length === 0 && rawStudents.length > 0 && (
             <p className="text-[11px] text-amber-600 mt-1.5">
-              No students in your category yet.
+              No students found for this class and category.
             </p>
           )}
         </div>
@@ -314,12 +434,14 @@ export default function StaffGrading() {
               </label>
               <select
                 value={form.subject}
+                disabled={!className}
                 onChange={(e) =>
                   setForm((f) => ({ ...f, subject: e.target.value }))
                 }
                 className="w-full h-11 px-3 border border-black/15 rounded-xl text-sm"
               >
-                {SUBJECTS.map((s) => (
+                {!className && <option value="">Select a class first…</option>}
+                {classSubjects.map((s) => (
                   <option key={s}>{s}</option>
                 ))}
               </select>
@@ -382,7 +504,7 @@ export default function StaffGrading() {
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || !className || !form.subject}
               className="w-full h-11 bg-[#1A73E8] text-white rounded-xl font-bold text-sm disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save Score'}
