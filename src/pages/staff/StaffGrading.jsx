@@ -135,6 +135,7 @@ export default function StaffGrading() {
     ca1: '',
     ca2: '',
     exam: '',
+    teacherRemark: '',
   });
 
   // Load the staff's own category
@@ -215,6 +216,14 @@ export default function StaffGrading() {
       (r) => r.session === session && r.term === term
     ) || null;
 
+  useEffect(() => {
+    if (!activeCard) return;
+    setForm((current) => ({
+      ...current,
+      teacherRemark: activeCard.teacher_remark || current.teacherRemark || '',
+    }));
+  }, [activeCard]);
+
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
@@ -251,7 +260,13 @@ export default function StaffGrading() {
         ca2: Number(form.ca2) || 0,
         exam: Number(form.exam) || 0,
       });
-      setForm({ subject: form.subject, ca1: '', ca2: '', exam: '' });
+      setForm({
+        subject: form.subject,
+        ca1: '',
+        ca2: '',
+        exam: '',
+        teacherRemark: form.teacherRemark,
+      });
       setSavedMsg(`✅ ${form.subject} saved`);
       refetch();
       setTimeout(() => setSavedMsg(''), 2500);
@@ -266,7 +281,11 @@ export default function StaffGrading() {
     if (!studentId) return;
     if (!window.confirm(`Submit ${session} · ${term} results to admin?`)) return;
     try {
-      await submitStudentResults(studentId, { session, term });
+      await submitStudentResults(studentId, {
+        session,
+        term,
+        teacher_remark: form.teacherRemark,
+      });
       alert('Results submitted to admin!');
       refetch();
     } catch (err) {
@@ -513,6 +532,24 @@ export default function StaffGrading() {
             {savedMsg && (
               <div className="text-sm text-center">{savedMsg}</div>
             )}
+
+            <div>
+              <label className="block text-xs font-bold text-black/60 uppercase mb-1.5">
+                Teacher's Remark
+              </label>
+              <textarea
+                value={form.teacherRemark}
+                onChange={(e) =>
+                  setForm((current) => ({
+                    ...current,
+                    teacherRemark: e.target.value,
+                  }))
+                }
+                rows={3}
+                placeholder="Enter the student's term remark"
+                className="w-full px-3 py-2 border border-black/15 rounded-xl text-sm"
+              />
+            </div>
 
             {subjects.length > 0 && (
               <button

@@ -1,7 +1,7 @@
 // src/pages/admin/AdminStudentResults.jsx
 import { useState, useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { getStudentById, getStudentReportCards } from '../../lib/api';
+import { getStudentById, getStudentReportCards, saveReportCard } from '../../lib/api';
 import ResultSheet from './components/ResultSheet';
 
 export default function AdminStudentResults() {
@@ -15,6 +15,10 @@ export default function AdminStudentResults() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [view, setView] = useState('report');
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsMessage, setDetailsMessage] = useState('');
+  const [details, setDetails] = useState({});
 
   useEffect(() => {
     if (!studentId) {
@@ -60,6 +64,95 @@ export default function AdminStudentResults() {
 
   const activeCard = reportCards.find((r) => r.id === selectedCardId) || null;
   const subjects = activeCard?.subjects || [];
+
+  useEffect(() => {
+    if (!activeCard) return;
+    setDetails({
+      resumption_date: activeCard.resumption_date || '',
+      age: activeCard.age ?? student?.age ?? '',
+      total_in_class: activeCard.total_in_class ?? '',
+      position_in_class: activeCard.position_in_class ?? '',
+      overall_total: activeCard.overall_total ?? '',
+      total_obtainable: activeCard.total_obtainable ?? '',
+      attendance_total: activeCard.attendance_total ?? '',
+      attendance_present: activeCard.attendance_present ?? '',
+      attendance_absent: activeCard.attendance_absent ?? '',
+      teacher_remark: activeCard.teacher_remark || '',
+      head_teacher_remark: activeCard.head_teacher_remark || '',
+      class_teacher: activeCard.class_teacher || '',
+      head_teacher: activeCard.head_teacher || '',
+      term_ending: activeCard.term_ending || '',
+      psychomotor: activeCard.psychomotor || {},
+      submission_date:
+        activeCard.submission_date ||
+        activeCard.submitted_at ||
+        activeCard.date_on_submission ||
+        '',
+    });
+  }, [activeCard, student]);
+
+  const sheetData = activeCard
+    ? {
+        ...activeCard,
+        age: activeCard.age ?? student?.age,
+        position_in_class: activeCard.position_in_class ?? activeCard.position,
+        student: {
+          ...(activeCard.student || {}),
+          ...(student || {}),
+        },
+      }
+    : null;
+
+  const updateDetail = (field) => (event) => {
+    setDetails((current) => ({ ...current, [field]: event.target.value }));
+  };
+
+  const updatePsychomotor = (field, value) => {
+    setDetails((current) => ({
+      ...current,
+      psychomotor: {
+        ...(current.psychomotor || {}),
+        [field]: Number(value),
+      },
+    }));
+  };
+
+  const saveDetails = async (event) => {
+    event.preventDefault();
+    if (!activeCard || !student) return;
+
+    setSavingDetails(true);
+    setDetailsMessage('');
+    try {
+      await saveReportCard(student.id, {
+        ...activeCard,
+        ...details,
+        submitted_at: details.submission_date || activeCard.submitted_at || null,
+        date_on_submission: details.submission_date || activeCard.date_on_submission || null,
+        age: details.age === '' ? null : Number(details.age),
+        total_in_class: details.total_in_class === '' ? null : Number(details.total_in_class),
+        position_in_class: details.position_in_class === '' ? null : Number(details.position_in_class),
+        overall_total: details.overall_total === '' ? null : Number(details.overall_total),
+        total_obtainable: details.total_obtainable === '' ? null : Number(details.total_obtainable),
+        attendance_total: details.attendance_total === '' ? null : Number(details.attendance_total),
+        attendance_present: details.attendance_present === '' ? null : Number(details.attendance_present),
+        attendance_absent: details.attendance_absent === '' ? null : Number(details.attendance_absent),
+      });
+      setDetailsMessage('Result details saved successfully.');
+      setEditingDetails(false);
+      const cardsRes = await getStudentReportCards(student.id);
+      const list = cardsRes?.reportCards || [];
+      setReportCards(list);
+      setSelectedCardId(
+        list.find((r) => r.session === activeCard.session && r.term === activeCard.term)?.id ||
+          selectedCardId
+      );
+    } catch (saveError) {
+      setDetailsMessage(saveError.message || 'Could not save result details.');
+    } finally {
+      setSavingDetails(false);
+    }
+  };
 
   const avgScore =
     subjects.length > 0
@@ -195,11 +288,121 @@ export default function AdminStudentResults() {
                 >
                   Print / PDF
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingDetails((open) => !open)}
+                  className="px-5 py-2.5 border border-[#1A73E8] text-[#1A73E8] text-sm font-bold rounded-xl hover:bg-blue-50"
+                >
+                  {editingDetails ? 'Close Details' : 'Edit Result Details'}
+                </button>
               </div>
+
+              {editingDetails && (
+                <form
+                  onSubmit={saveDetails}
+                  className="bg-white rounded-2xl border border-black/10 p-5 mb-6 print:hidden"
+                >
+                  <h2 className="text-base font-bold text-black mb-4">Student and Report Details</h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    {[
+                      ['Age', 'age', 'number'],
+                      ['Resumption Date', 'resumption_date', 'date'],
+                      ['Position in Class', 'position_in_class', 'number'],
+                      ['Total in Class', 'total_in_class', 'number'],
+                      ['Expected/Obtained Total', 'overall_total', 'number'],
+                      ['Total Obtainable', 'total_obtainable', 'number'],
+                      ['Days School Opened', 'attendance_total', 'number'],
+                      ['Times Present', 'attendance_present', 'number'],
+                      ['Times Absent', 'attendance_absent', 'number'],
+                      ['Class Teacher', 'class_teacher', 'text'],
+                      ['Head Teacher', 'head_teacher', 'text'],
+                      ['Submission Date', 'submission_date', 'date'],
+                      ['Term Ending Date', 'term_ending', 'date'],
+                    ].map(([label, field, type]) => (
+                      <label key={field} className="text-xs font-bold text-black/60">
+                        {label}
+                        <input
+                          type={type}
+                          value={details[field] || ''}
+                          onChange={updateDetail(field)}
+                          className="mt-1.5 w-full h-10 px-3 border border-black/15 rounded-xl text-sm font-normal text-black"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                    <label className="text-xs font-bold text-black/60">
+                      Teacher's Remark
+                      <textarea
+                        value={details.teacher_remark || ''}
+                        onChange={updateDetail('teacher_remark')}
+                        rows={3}
+                        className="mt-1.5 w-full px-3 py-2 border border-black/15 rounded-xl text-sm font-normal text-black"
+                      />
+                    </label>
+                    <label className="text-xs font-bold text-black/60">
+                      Head Teacher's Remark
+                      <textarea
+                        value={details.head_teacher_remark || ''}
+                        onChange={updateDetail('head_teacher_remark')}
+                        rows={3}
+                        className="mt-1.5 w-full px-3 py-2 border border-black/15 rounded-xl text-sm font-normal text-black"
+                      />
+                    </label>
+                  </div>
+                  <div className="mt-4">
+                    <h3 className="text-xs font-bold text-black/60 uppercase mb-2">
+                      Assessment Rubric (1–5)
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {[
+                        ['attendance', 'Attendance'],
+                        ['handwriting', 'Handwriting'],
+                        ['appearance', 'Appearance'],
+                        ['sport', 'Sport'],
+                        ['drawing', 'Drawing'],
+                        ['music_art', 'Music and Art'],
+                        ['punctuality', 'Punctuality'],
+                        ['neatness', 'Neatness'],
+                        ['politeness', 'Politeness'],
+                        ['sociability', 'Sociability'],
+                        ['health_habit', 'Health Habit'],
+                        ['emotional', 'Emotional Stability'],
+                        ['attentiveness', 'Attentiveness'],
+                        ['group_work', 'Group Work'],
+                      ].map(([field, label]) => (
+                        <label key={field} className="flex items-center justify-between gap-3 px-3 py-2 border border-black/10 rounded-xl text-xs font-bold text-black/60">
+                          <span>{label}</span>
+                          <select
+                            value={details.psychomotor?.[field] || ''}
+                            onChange={(event) => updatePsychomotor(field, event.target.value)}
+                            className="w-16 h-8 border border-black/15 rounded-lg text-center text-black"
+                          >
+                            <option value="">—</option>
+                            {[1, 2, 3, 4, 5].map((value) => (
+                              <option key={value} value={value}>{value}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  {detailsMessage && (
+                    <p className="mt-3 text-sm text-[#1A73E8]">{detailsMessage}</p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={savingDetails}
+                    className="mt-4 px-5 py-2.5 bg-green-600 text-white text-sm font-bold rounded-xl disabled:opacity-50"
+                  >
+                    {savingDetails ? 'Saving…' : 'Save Result Details'}
+                  </button>
+                </form>
+              )}
 
               {view === 'report' && activeCard && (
                 <div className="bg-white rounded-2xl border border-black/10 p-6 print:border-0 print:p-0">
-                  <ResultSheet data={activeCard} />
+                  <ResultSheet data={sheetData} />
                 </div>
               )}
 
@@ -213,6 +416,8 @@ export default function AdminStudentResults() {
                         <th className="text-center py-3 px-3 text-xs font-bold text-black/55 uppercase">2nd CA</th>
                         <th className="text-center py-3 px-3 text-xs font-bold text-black/55 uppercase">Exam</th>
                         <th className="text-center py-3 px-3 text-xs font-bold text-black/55 uppercase">Total</th>
+                        <th className="text-center py-3 px-3 text-xs font-bold text-black/55 uppercase">Position</th>
+                        <th className="text-center py-3 px-3 text-xs font-bold text-black/55 uppercase">In Class</th>
                         <th className="text-center py-3 px-3 text-xs font-bold text-black/55 uppercase">Grade</th>
                         <th className="text-left py-3 px-5 text-xs font-bold text-black/55 uppercase">Remark</th>
                       </tr>
@@ -225,6 +430,8 @@ export default function AdminStudentResults() {
                           <td className="py-3 px-3 text-center text-black/70 text-sm">{s.ca2 ?? '—'}</td>
                           <td className="py-3 px-3 text-center text-black/70 text-sm">{s.exam ?? '—'}</td>
                           <td className="py-3 px-3 text-center font-bold text-black text-sm">{s.total ?? '—'}</td>
+                          <td className="py-3 px-3 text-center text-black/70 text-sm">{s.position ?? '—'}</td>
+                          <td className="py-3 px-3 text-center text-black/70 text-sm">{s.in_class ?? '—'}</td>
                           <td className="py-3 px-3 text-center">
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${

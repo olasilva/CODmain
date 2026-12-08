@@ -13,6 +13,36 @@ export default function ResultSheet({ data }) {
     data.student?.avatar_url ||
     null;
 
+  const studentName =
+    data.student?.full_name ||
+    data.student?.fullName ||
+    data.student_name ||
+    data.full_name ||
+    '—';
+  const admissionNumber =
+    data.student?.student_id ||
+    data.student?.admission_number ||
+    data.admission_number ||
+    data.student_id ||
+    '—';
+  const studentAge =
+    data.age ??
+    data.student?.age ??
+    data.student?.dob_age ??
+    (data.student?.dob
+      ? Math.max(
+          0,
+          new Date().getFullYear() - new Date(data.student.dob).getFullYear()
+        )
+      : '—');
+  const studentClass =
+    data.student?.academy_year ||
+    data.student?.class ||
+    data.student?.class_name ||
+    data.class_name ||
+    data.class ||
+    '—';
+
   const rows = [
     ['Attendance', psychomotor.attendance],
     ['Handwriting', psychomotor.handwriting],
@@ -172,7 +202,7 @@ export default function ResultSheet({ data }) {
               style={{ ...infoTd, fontWeight: 'bold', color: '#1A73E8' }}
               colSpan={2}
             >
-              {data.student?.full_name || '—'}
+              {studentName}
             </td>
             <td style={{ ...infoTd, fontWeight: 'bold' }}>Resumption Date:</td>
             <td style={infoTd}>{fmtDate(data.resumption_date)}</td>
@@ -180,7 +210,7 @@ export default function ResultSheet({ data }) {
           <tr>
             <td style={infoTd}>Admission No:</td>
             <td style={infoTd} colSpan={2}>
-              {data.student?.student_id || '—'}
+              {admissionNumber}
             </td>
             <td style={{ ...infoTd, fontWeight: 'bold' }}>
               Expected Total Score:
@@ -191,7 +221,7 @@ export default function ResultSheet({ data }) {
             <td style={infoTd}>Total No in Class:</td>
             <td style={infoTd}>{data.total_in_class ?? '—'}</td>
             <td style={infoTd}>
-              Age: {data.student?.age ?? '—'}
+              Age: {studentAge}
             </td>
             <td style={{ ...infoTd, fontWeight: 'bold' }}>
               Total Obtainable:
@@ -201,7 +231,7 @@ export default function ResultSheet({ data }) {
           <tr>
             <td style={infoTd}>Grade:</td>
             <td style={infoTd} colSpan={2}>
-              {data.student?.academy_year || '—'}
+              {studentClass}
             </td>
             <td style={{ ...infoTd, fontWeight: 'bold' }}>
               Pupil's Overall Percentage:
@@ -220,6 +250,21 @@ export default function ResultSheet({ data }) {
               style={{ ...infoTd, fontWeight: 'bold', color: '#1A73E8' }}
             >
               {data.overall_grade || '—'}
+            </td>
+          </tr>
+          <tr>
+            <td style={{ ...infoTd, fontWeight: 'bold' }}>Position in Class:</td>
+            <td style={infoTd} colSpan={2}>
+              {data.position_in_class ?? data.position ?? '—'}
+            </td>
+            <td style={{ ...infoTd, fontWeight: 'bold' }}>Date of Submission:</td>
+            <td style={infoTd}>
+              {fmtDate(
+                data.submission_date ||
+                  data.submitted_at ||
+                  data.date_on_submission ||
+                  data.term_ending
+              )}
             </td>
           </tr>
         </tbody>
