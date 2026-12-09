@@ -1,8 +1,96 @@
 // src/pages/admin/AdminStudentResults.jsx
 import { useState, useEffect } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { getStudentById, getStudentReportCards, saveReportCard } from '../../lib/api';
+import {
+  getStudentById,
+  getStudentReportCards,
+  getStudents,
+  saveReportCard,
+} from '../../lib/api';
 import ResultSheet from './components/ResultSheet';
+
+const STUDENTS_PER_PAGE = 20;
+
+function getClassName(student, reportCard) {
+  const classes = [
+    student?.regular_class,
+    student?.class_name,
+    student?.className,
+    student?.academic_class,
+    student?.grade_level,
+    student?.gradeLevel,
+    student?.current_class,
+    student?.class,
+    student?.level,
+    student?.admission?.regular_class,
+    student?.admission?.class_name,
+    reportCard?.class_name,
+    reportCard?.class,
+  ].filter(Boolean);
+
+  return classes[0] || '';
+}
+
+function getStudentClasses(student) {
+  return [
+    student?.regular_class,
+    student?.class_name,
+    student?.className,
+    student?.academic_class,
+    student?.grade_level,
+    student?.gradeLevel,
+    student?.current_class,
+    student?.class,
+    student?.level,
+    student?.admission?.regular_class,
+    student?.admission?.class_name,
+    ...(Array.isArray(student?.classes)
+      ? student.classes.map((item) =>
+          typeof item === 'string'
+            ? item
+            : item.title || item.class_name || item.name || ''
+        )
+      : []),
+  ]
+    .filter(Boolean)
+    .map((value) =>
+      String(value)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+    );
+}
+
+async function getClassPupilCount(className) {
+  const normalize = (value) =>
+    String(value).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  const targetClass = normalize(className);
+  const firstPage = await getStudents({
+    page: 1,
+    limit: STUDENTS_PER_PAGE,
+  });
+  const students = firstPage?.students || [];
+  const pagination = firstPage?.pagination || {};
+  const total = Number(pagination.total);
+  const pageCount = Number(
+    pagination.pages ||
+      pagination.totalPages ||
+      (Number.isFinite(total) ? Math.ceil(total / STUDENTS_PER_PAGE) : 0)
+  );
+
+  if (!pageCount && students.length >= STUDENTS_PER_PAGE) {
+    throw new Error('Student list pagination details are unavailable.');
+  }
+
+  for (let page = 2; page <= pageCount; page += 1) {
+    const result = await getStudents({ page, limit: STUDENTS_PER_PAGE });
+    students.push(...(result?.students || []));
+  }
+
+  return students.filter((pupil) =>
+    getStudentClasses(pupil).includes(targetClass)
+  ).length;
+}
 
 export default function AdminStudentResults() {
   const { studentId: routeStudentId } = useParams();
@@ -18,7 +106,11 @@ export default function AdminStudentResults() {
   const [editingDetails, setEditingDetails] = useState(false);
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailsMessage, setDetailsMessage] = useState('');
+  const [detailsSaveError, setDetailsSaveError] = useState(false);
   const [details, setDetails] = useState({});
+  const [classPupilCount, setClassPupilCount] = useState(null);
+  const [classCountError, setClassCountError] = useState('');
+  const [loadingClassCount, setLoadingClassCount] = useState(false);
 
   useEffect(() => {
     if (!studentId) {
@@ -64,13 +156,89 @@ export default function AdminStudentResults() {
 
   const activeCard = reportCards.find((r) => r.id === selectedCardId) || null;
   const subjects = activeCard?.subjects || [];
+  const studentClass = getClassName(student, activeCard);
+  const currentClassPupilCount =
+    classPupilCount?.className === studentClass ? classPupilCount.count : null;
+
+  useEffect(() => {
+    if (!activeCard || !studentClass) {
+      setClassPupilCount(null);
+      setClassCountError('');
+      setLoadingClassCount(false);
+      return;
+    }
+
+    let cancelled = false;
+    setClassCountError('');
+    setLoadingClassCount(true);
+
+    getClassPupilCount(studentClass)
+      .then((count) => {
+        if (!cancelled) setClassPupilCount({ className: studentClass, count });
+      })
+      .catch((countError) => {
+        if (!cancelled) {
+          setClassCountError(
+            countError.message || 'Could not calculate class pupil count.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingClassCount(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCard, studentClass]);
+  const hasScores = subjects.some((subject) =>
+    ['total', 'ca1', 'ca2', 'exam'].some(
+      (field) => subject[field] != null && subject[field] !== ''
+    )
+  );
+  const calculatedTotal = hasScores
+    ? subjects.reduce((total, subject) => {
+        const subjectTotal =
+          subject.total ??
+          Number(subject.ca1 || 0) +
+            Number(subject.ca2 || 0) +
+            Number(subject.exam || 0);
+        return total + Number(subjectTotal || 0);
+      }, 0)
+    : null;
+  const calculatedObtainable = hasScores ? subjects.length * 100 : null;
+  const summaryTotal = activeCard?.overall_total ?? calculatedTotal;
+  const summaryObtainable =
+    activeCard?.total_obtainable ?? calculatedObtainable;
+  const calculatedPercentage =
+    summaryTotal == null || !summaryObtainable
+      ? null
+      : Math.round((summaryTotal / summaryObtainable) * 100);
+  const overallPercentage =
+    activeCard?.overall_percentage ?? calculatedPercentage;
+  const overallGrade =
+    activeCard?.overall_grade ||
+    (overallPercentage == null
+      ? null
+      : overallPercentage >= 80
+      ? 'A'
+      : overallPercentage >= 70
+      ? 'B1'
+      : overallPercentage >= 60
+      ? 'B2'
+      : overallPercentage >= 50
+      ? 'C'
+      : overallPercentage >= 40
+      ? 'D'
+      : 'F');
 
   useEffect(() => {
     if (!activeCard) return;
     setDetails({
       resumption_date: activeCard.resumption_date || '',
       age: activeCard.age ?? student?.age ?? '',
-      total_in_class: activeCard.total_in_class ?? '',
+      total_in_class:
+        activeCard.total_in_class ?? '',
       position_in_class: activeCard.position_in_class ?? '',
       overall_total: activeCard.overall_total ?? '',
       total_obtainable: activeCard.total_obtainable ?? '',
@@ -91,9 +259,24 @@ export default function AdminStudentResults() {
     });
   }, [activeCard, student]);
 
+  useEffect(() => {
+    if (currentClassPupilCount == null) return;
+    setDetails((current) => ({
+      ...current,
+      total_in_class: currentClassPupilCount,
+    }));
+  }, [activeCard, currentClassPupilCount]);
+
   const sheetData = activeCard
     ? {
         ...activeCard,
+        overall_total: activeCard.overall_total ?? calculatedTotal,
+        total_obtainable:
+          activeCard.total_obtainable ?? calculatedObtainable,
+        overall_percentage: overallPercentage,
+        overall_grade: overallGrade,
+        total_in_class:
+          currentClassPupilCount ?? activeCard.total_in_class,
         age: activeCard.age ?? student?.age,
         position_in_class: activeCard.position_in_class ?? activeCard.position,
         student: {
@@ -117,28 +300,47 @@ export default function AdminStudentResults() {
     }));
   };
 
-  const saveDetails = async (event) => {
-    event.preventDefault();
+  const persistResult = async () => {
     if (!activeCard || !student) return;
 
     setSavingDetails(true);
     setDetailsMessage('');
+    setDetailsSaveError(false);
     try {
+      const savedTotal =
+        details.overall_total === '' || details.overall_total == null
+          ? activeCard.overall_total ?? calculatedTotal
+          : Number(details.overall_total);
+      const savedObtainable =
+        details.total_obtainable === '' || details.total_obtainable == null
+          ? activeCard.total_obtainable ?? calculatedObtainable
+          : Number(details.total_obtainable);
+
       await saveReportCard(student.id, {
         ...activeCard,
         ...details,
+        overall_total: savedTotal,
+        total_obtainable: savedObtainable,
+        overall_percentage: overallPercentage,
+        overall_grade: overallGrade,
+        total_in_class:
+          currentClassPupilCount ??
+          (details.total_in_class === '' || details.total_in_class == null
+            ? activeCard.total_in_class
+            : Number(details.total_in_class)),
         submitted_at: details.submission_date || activeCard.submitted_at || null,
         date_on_submission: details.submission_date || activeCard.date_on_submission || null,
-        age: details.age === '' ? null : Number(details.age),
-        total_in_class: details.total_in_class === '' ? null : Number(details.total_in_class),
+        age:
+          details.age === '' || details.age == null
+            ? null
+            : Number(details.age),
         position_in_class: details.position_in_class === '' ? null : Number(details.position_in_class),
-        overall_total: details.overall_total === '' ? null : Number(details.overall_total),
-        total_obtainable: details.total_obtainable === '' ? null : Number(details.total_obtainable),
         attendance_total: details.attendance_total === '' ? null : Number(details.attendance_total),
         attendance_present: details.attendance_present === '' ? null : Number(details.attendance_present),
         attendance_absent: details.attendance_absent === '' ? null : Number(details.attendance_absent),
       });
       setDetailsMessage('Result details saved successfully.');
+      setDetailsSaveError(false);
       setEditingDetails(false);
       const cardsRes = await getStudentReportCards(student.id);
       const list = cardsRes?.reportCards || [];
@@ -149,17 +351,16 @@ export default function AdminStudentResults() {
       );
     } catch (saveError) {
       setDetailsMessage(saveError.message || 'Could not save result details.');
+      setDetailsSaveError(true);
     } finally {
       setSavingDetails(false);
     }
   };
 
-  const avgScore =
-    subjects.length > 0
-      ? Math.round(
-          subjects.reduce((s, r) => s + Number(r.total || 0), 0) / subjects.length
-        )
-      : null;
+  const saveDetails = async (event) => {
+    event.preventDefault();
+    await persistResult();
+  };
 
   return (
     <div className="max-w-[1140px] mx-auto">
@@ -235,10 +436,8 @@ export default function AdminStudentResults() {
                     <div>
                       <p className="text-xs text-black/50">Overall %</p>
                       <p className="text-lg font-bold text-[#1A73E8]">
-                        {activeCard.overall_percentage != null
-                          ? `${activeCard.overall_percentage}%`
-                          : avgScore != null
-                          ? `${avgScore}%`
+                        {overallPercentage != null
+                          ? `${overallPercentage}%`
                           : '—'}
                       </p>
                     </div>
@@ -246,7 +445,7 @@ export default function AdminStudentResults() {
                     <div>
                       <p className="text-xs text-black/50">Grade</p>
                       <p className="text-lg font-bold text-black">
-                        {activeCard.overall_grade || '—'}
+                        {overallGrade || '—'}
                       </p>
                     </div>
                     <div className="w-px h-8 bg-black/10" />
@@ -254,6 +453,17 @@ export default function AdminStudentResults() {
                       <p className="text-xs text-black/50">Subjects</p>
                       <p className="text-lg font-bold text-black">
                         {subjects.length}
+                      </p>
+                    </div>
+                    <div className="w-px h-8 bg-black/10" />
+                    <div>
+                      <p className="text-xs text-black/50">Pupils in Class</p>
+                      <p className="text-lg font-bold text-black">
+                        {loadingClassCount
+                          ? '…'
+                          : currentClassPupilCount ??
+                            activeCard.total_in_class ??
+                            '—'}
                       </p>
                     </div>
                   </div>
@@ -286,7 +496,19 @@ export default function AdminStudentResults() {
                   onClick={() => window.print()}
                   className="px-5 py-2.5 bg-[#1A73E8] text-white text-sm font-bold rounded-xl hover:bg-blue-700"
                 >
-                  Print / PDF
+                  Download / Print PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={persistResult}
+                  disabled={savingDetails || loadingClassCount}
+                  className="px-5 py-2.5 bg-green-600 text-white text-sm font-bold rounded-xl hover:bg-green-700 disabled:opacity-50"
+                >
+                  {savingDetails
+                    ? 'Saving…'
+                    : loadingClassCount
+                    ? 'Counting Pupils…'
+                    : 'Save Result'}
                 </button>
                 <button
                   type="button"
@@ -295,6 +517,21 @@ export default function AdminStudentResults() {
                 >
                   {editingDetails ? 'Close Details' : 'Edit Result Details'}
                 </button>
+                {detailsMessage && (
+                  <p
+                    className={`w-full text-sm ${
+                      detailsSaveError ? 'text-red-600' : 'text-green-700'
+                    }`}
+                    role={detailsSaveError ? 'alert' : 'status'}
+                  >
+                    {detailsMessage}
+                  </p>
+                )}
+                {classCountError && (
+                  <p className="w-full text-sm text-red-600" role="alert">
+                    {classCountError}
+                  </p>
+                )}
               </div>
 
               {editingDetails && (
@@ -324,8 +561,11 @@ export default function AdminStudentResults() {
                         <input
                           type={type}
                           value={details[field] || ''}
+                          readOnly={field === 'total_in_class'}
                           onChange={updateDetail(field)}
-                          className="mt-1.5 w-full h-10 px-3 border border-black/15 rounded-xl text-sm font-normal text-black"
+                          className={`mt-1.5 w-full h-10 px-3 border border-black/15 rounded-xl text-sm font-normal text-black ${
+                            field === 'total_in_class' ? 'bg-gray-50' : ''
+                          }`}
                         />
                       </label>
                     ))}
@@ -388,7 +628,14 @@ export default function AdminStudentResults() {
                     </div>
                   </div>
                   {detailsMessage && (
-                    <p className="mt-3 text-sm text-[#1A73E8]">{detailsMessage}</p>
+                    <p
+                      className={`mt-3 text-sm ${
+                        detailsSaveError ? 'text-red-600' : 'text-green-700'
+                      }`}
+                      role={detailsSaveError ? 'alert' : 'status'}
+                    >
+                      {detailsMessage}
+                    </p>
                   )}
                   <button
                     type="submit"
