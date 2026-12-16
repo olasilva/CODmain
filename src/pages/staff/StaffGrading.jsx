@@ -22,6 +22,38 @@ const CLASS_ALIASES = {
   'Basic 5': ['basicfive'],
 };
 
+const PSYCHOMOTOR_FIELDS = [
+  ['attendance', 'Attendance'],
+  ['handwriting', 'Handwriting'],
+  ['appearance', 'Appearance'],
+  ['sport', 'Sport'],
+  ['drawing', 'Drawing'],
+  ['music_art', 'Music and Art'],
+  ['punctuality', 'Punctuality'],
+  ['neatness', 'Neatness'],
+  ['politeness', 'Politeness'],
+  ['sociability', 'Sociability'],
+  ['health_habit', 'Health Habit'],
+  ['emotional', 'Emotional Stability'],
+  ['attentiveness', 'Attentiveness'],
+  ['group_work', 'Group Work'],
+];
+
+const EMPTY_REPORT_DATA = {
+  resumption_date: '',
+  age: '',
+  position_in_class: '',
+  attendance_total: '',
+  attendance_present: '',
+  attendance_absent: '',
+  total_in_class: '',
+  class_teacher: '',
+  submission_date: '',
+  term_ending: '',
+  teacher_remark: '',
+  psychomotor: Object.fromEntries(PSYCHOMOTOR_FIELDS.map(([field]) => [field, ''])),
+};
+
 function getStudentAcademicClass(student) {
   if (!student) return '';
   const candidates = [
@@ -135,8 +167,10 @@ export default function StaffGrading() {
     ca1: '',
     ca2: '',
     exam: '',
-    teacherRemark: '',
+    position: '',
+    remark: '',
   });
+  const [reportData, setReportData] = useState(EMPTY_REPORT_DATA);
 
   // Load the staff's own category
   useEffect(() => {
@@ -218,11 +252,52 @@ export default function StaffGrading() {
 
   useEffect(() => {
     if (!activeCard) return;
+    setReportData({
+      ...EMPTY_REPORT_DATA,
+      resumption_date: activeCard.resumption_date || '',
+      age: activeCard.age ?? detail?.student?.age ?? '',
+      position_in_class: activeCard.position_in_class ?? activeCard.position ?? '',
+      attendance_total: activeCard.attendance_total ?? '',
+      attendance_present: activeCard.attendance_present ?? '',
+      attendance_absent: activeCard.attendance_absent ?? '',
+      class_teacher: activeCard.class_teacher || '',
+      submission_date:
+        activeCard.submission_date ||
+        activeCard.submitted_at ||
+        activeCard.date_on_submission ||
+        '',
+      term_ending: activeCard.term_ending || '',
+      teacher_remark: activeCard.teacher_remark || '',
+      psychomotor: {
+        ...EMPTY_REPORT_DATA.psychomotor,
+        ...(activeCard.psychomotor || {}),
+      },
+    });
+  }, [activeCard, detail]);
+
+  useEffect(() => {
+    if (!activeCard?.subjects?.length || !form.subject) return;
+    const savedSubject = activeCard.subjects.find(
+      (subject) => subject.subject === form.subject
+    );
+    if (!savedSubject) return;
     setForm((current) => ({
       ...current,
-      teacherRemark: activeCard.teacher_remark || current.teacherRemark || '',
+      ca1: savedSubject.ca1 ?? '',
+      ca2: savedSubject.ca2 ?? '',
+      exam: savedSubject.exam ?? '',
+      position: savedSubject.position ?? '',
+      remark: savedSubject.remark ?? '',
     }));
-  }, [activeCard]);
+  }, [activeCard, form.subject]);
+
+  useEffect(() => {
+    if (!className || !classStudents.length) return;
+    setReportData((current) => ({
+      ...current,
+      total_in_class: classStudents.length,
+    }));
+  }, [className, classStudents.length]);
 
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
@@ -242,13 +317,28 @@ export default function StaffGrading() {
         ca1: '',
         ca2: '',
         exam: '',
+        position: '',
+        remark: '',
       }));
+      setReportData(EMPTY_REPORT_DATA);
     }
   };
 
   const handleSave = async (e) => {
     e.preventDefault();
-    if (!studentId || !className || !form.subject) return;
+    if (
+      !studentId ||
+      !className ||
+      !form.subject ||
+      form.ca1 === '' ||
+      form.ca2 === '' ||
+      form.exam === '' ||
+      form.position === '' ||
+      !form.remark.trim()
+    ) {
+      setSavedMsg('Complete all score, position, and remark fields before saving.');
+      return;
+    }
     setSaving(true);
     setSavedMsg('');
     try {
@@ -259,16 +349,12 @@ export default function StaffGrading() {
         ca1: Number(form.ca1) || 0,
         ca2: Number(form.ca2) || 0,
         exam: Number(form.exam) || 0,
-      });
-      setForm({
-        subject: form.subject,
-        ca1: '',
-        ca2: '',
-        exam: '',
-        teacherRemark: form.teacherRemark,
+        position: Number(form.position),
+        in_class: Number(reportData.total_in_class) || classStudents.length,
+        remark: form.remark.trim(),
       });
       setSavedMsg(`✅ ${form.subject} saved`);
-      refetch();
+      await refetch();
       setTimeout(() => setSavedMsg(''), 2500);
     } catch (err) {
       setSavedMsg(`❌ ${err.message}`);
@@ -279,17 +365,107 @@ export default function StaffGrading() {
 
   const handleSubmitResults = async () => {
     if (!studentId) return;
+    const missingRubric = PSYCHOMOTOR_FIELDS.some(
+      ([field]) => !reportData.psychomotor[field]
+    );
+    if (
+      !reportData.resumption_date ||
+      reportData.age === '' ||
+      reportData.position_in_class === '' ||
+      reportData.attendance_total === '' ||
+      reportData.attendance_present === '' ||
+      reportData.total_in_class === '' ||
+      reportData.class_teacher.trim() === '' ||
+      !reportData.submission_date ||
+      !reportData.term_ending ||
+      !reportData.teacher_remark.trim() ||
+      missingRubric ||
+      !subjects.length ||
+      subjects.some(
+        (subject) =>
+          subject.position == null ||
+          subject.position === '' ||
+          !subject.remark?.trim()
+      )
+    ) {
+      setSavedMsg(
+        'Complete all teacher report fields, subject positions, and remarks before submitting.'
+      );
+      return;
+    }
     if (!window.confirm(`Submit ${session} · ${term} results to admin?`)) return;
+    setSaving(true);
+    setSavedMsg('');
     try {
       await submitStudentResults(studentId, {
         session,
         term,
-        teacher_remark: form.teacherRemark,
+        subjects: subjects.map((subject) => ({
+          ...subject,
+          position: Number(subject.position),
+          in_class: Number(subject.in_class) || classStudents.length,
+          remark: subject.remark.trim(),
+        })),
+        ...reportData,
+        age: Number(reportData.age),
+        position_in_class: Number(reportData.position_in_class),
+        total_in_class:
+          Number(reportData.total_in_class) || classStudents.length,
+        overall_total: subjects.reduce(
+          (sum, subject) => sum + Number(subject.total || 0),
+          0
+        ),
+        total_obtainable: subjects.length * 100,
+        overall_percentage:
+          subjects.length > 0
+            ? Number(
+                (
+                  subjects.reduce(
+                    (sum, subject) => sum + Number(subject.total || 0),
+                    0
+                  ) / subjects.length
+                ).toFixed(2)
+              )
+            : 0,
+        overall_grade:
+          subjects.length > 0
+            ? (() => {
+                const percentage =
+                  subjects.reduce(
+                    (sum, subject) => sum + Number(subject.total || 0),
+                    0
+                  ) / subjects.length;
+                return percentage >= 80
+                  ? 'A'
+                  : percentage >= 70
+                  ? 'B1'
+                  : percentage >= 60
+                  ? 'B2'
+                  : percentage >= 50
+                  ? 'C'
+                  : percentage >= 40
+                  ? 'D'
+                  : 'F';
+              })()
+            : '',
+        attendance_total: Number(reportData.attendance_total),
+        attendance_present: Number(reportData.attendance_present),
+        attendance_absent:
+          Number(reportData.attendance_total) -
+          Number(reportData.attendance_present),
+        psychomotor: Object.fromEntries(
+          Object.entries(reportData.psychomotor).map(([field, value]) => [
+            field,
+            Number(value),
+          ])
+        ),
       });
-      alert('Results submitted to admin!');
-      refetch();
+      setSavedMsg('Results saved and submitted successfully.');
+      await refetch();
     } catch (err) {
-      alert(err.message);
+      setSavedMsg(`Could not save results: ${err.message}`);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -351,6 +527,8 @@ export default function StaffGrading() {
                 ca1: '',
                 ca2: '',
                 exam: '',
+                position: '',
+                remark: '',
               }));
                       const selectedStudent = students.find(
                         (student) => String(student.id) === studentId
@@ -454,9 +632,20 @@ export default function StaffGrading() {
               <select
                 value={form.subject}
                 disabled={!className}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, subject: e.target.value }))
-                }
+                onChange={(e) => {
+                  const subject = e.target.value;
+                  const savedSubject = subjects.find(
+                    (item) => item.subject === subject
+                  );
+                  setForm({
+                    subject,
+                    ca1: savedSubject?.ca1 ?? '',
+                    ca2: savedSubject?.ca2 ?? '',
+                    exam: savedSubject?.exam ?? '',
+                    position: savedSubject?.position ?? '',
+                    remark: savedSubject?.remark ?? '',
+                  });
+                }}
                 className="w-full h-11 px-3 border border-black/15 rounded-xl text-sm"
               >
                 {!className && <option value="">Select a class first…</option>}
@@ -475,6 +664,7 @@ export default function StaffGrading() {
                   type="number"
                   min="0"
                   max="20"
+                  required
                   value={form.ca1}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, ca1: e.target.value }))
@@ -490,6 +680,7 @@ export default function StaffGrading() {
                   type="number"
                   min="0"
                   max="20"
+                  required
                   value={form.ca2}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, ca2: e.target.value }))
@@ -505,6 +696,7 @@ export default function StaffGrading() {
                   type="number"
                   min="0"
                   max="60"
+                  required
                   value={form.exam}
                   onChange={(e) =>
                     setForm((f) => ({ ...f, exam: e.target.value }))
@@ -512,6 +704,53 @@ export default function StaffGrading() {
                   className="w-full h-11 px-3 border border-black/15 rounded-xl text-sm"
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-xs font-bold text-black/60 uppercase">
+                Subject Position
+                <input
+                  type="number"
+                  min="1"
+                  max={Number(reportData.total_in_class) || undefined}
+                  required
+                  value={form.position}
+                  onChange={(e) =>
+                    setForm((current) => ({
+                      ...current,
+                      position: e.target.value,
+                    }))
+                  }
+                  className="mt-1.5 w-full h-11 px-3 border border-black/15 rounded-xl text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-bold text-black/60 uppercase">
+                Students in Class
+                <input
+                  type="number"
+                  readOnly
+                  value={reportData.total_in_class}
+                  className="mt-1.5 w-full h-11 px-3 border border-black/15 rounded-xl text-sm font-normal bg-gray-50"
+                />
+              </label>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-black/60 uppercase mb-1.5">
+                Subject Remark
+              </label>
+              <textarea
+                required
+                value={form.remark}
+                onChange={(e) =>
+                  setForm((current) => ({
+                    ...current,
+                    remark: e.target.value,
+                  }))
+                }
+                rows={2}
+                className="w-full px-3 py-2 border border-black/15 rounded-xl text-sm"
+              />
             </div>
 
             <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-sm">
@@ -533,33 +772,6 @@ export default function StaffGrading() {
               <div className="text-sm text-center">{savedMsg}</div>
             )}
 
-            <div>
-              <label className="block text-xs font-bold text-black/60 uppercase mb-1.5">
-                Teacher's Remark
-              </label>
-              <textarea
-                value={form.teacherRemark}
-                onChange={(e) =>
-                  setForm((current) => ({
-                    ...current,
-                    teacherRemark: e.target.value,
-                  }))
-                }
-                rows={3}
-                placeholder="Enter the student's term remark"
-                className="w-full px-3 py-2 border border-black/15 rounded-xl text-sm"
-              />
-            </div>
-
-            {subjects.length > 0 && (
-              <button
-                type="button"
-                onClick={handleSubmitResults}
-                className="w-full h-11 border-2 border-green-500 text-green-600 rounded-xl font-bold text-sm hover:bg-green-50"
-              >
-                Submit All to Admin
-              </button>
-            )}
           </form>
 
           {/* Current scores */}
@@ -593,6 +805,7 @@ export default function StaffGrading() {
 
             {!loading && subjects.length > 0 && (
               <>
+                <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="border-b border-black/10">
                     <tr className="text-xs font-bold text-black/55 uppercase">
@@ -601,7 +814,9 @@ export default function StaffGrading() {
                       <th className="text-center py-2">CA2</th>
                       <th className="text-center py-2">Exam</th>
                       <th className="text-center py-2">Total</th>
+                      <th className="text-center py-2">Position</th>
                       <th className="text-center py-2">Grade</th>
+                      <th className="text-left py-2">Remark</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -617,15 +832,18 @@ export default function StaffGrading() {
                         <td className="py-2 text-center font-bold">
                           {s.total}
                         </td>
+                        <td className="py-2 text-center">{s.position ?? '—'}</td>
                         <td className="py-2 text-center">
                           <span className="px-2 py-0.5 bg-blue-100 text-[#1A73E8] rounded text-xs font-bold">
                             {s.grade}
                           </span>
                         </td>
+                        <td className="py-2">{s.remark || '—'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </div>
 
                 <div className="mt-4 p-3 bg-[#F8FAFC] rounded-xl flex items-center justify-between text-sm">
                   <span className="text-black/60">
@@ -640,6 +858,142 @@ export default function StaffGrading() {
               </>
             )}
           </div>
+
+          <section className="lg:col-span-2 bg-white rounded-2xl border border-black/10 p-5 space-y-5">
+            <div>
+              <h2 className="text-lg font-bold text-black">Student Report Details</h2>
+              <p className="text-xs text-black/50 mt-1">
+                Complete teacher fields before saving the term report. Head-teacher fields are managed by administration.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                ['Age', 'age', 'number'],
+                ['Resumption Date', 'resumption_date', 'date'],
+                ['Position in Class', 'position_in_class', 'number'],
+                ['Students in Class', 'total_in_class', 'number'],
+                ['Days School Opened', 'attendance_total', 'number'],
+                ['Times Present', 'attendance_present', 'number'],
+                ['Times Absent', 'attendance_absent', 'number'],
+                ['Class Teacher', 'class_teacher', 'text'],
+                ['Submission Date', 'submission_date', 'date'],
+                ['Term Ending Date', 'term_ending', 'date'],
+              ].map(([label, field, type]) => (
+                <label key={field} className="text-xs font-bold text-black/60">
+                  {label}
+                  <input
+                    type={type}
+                    min={type === 'number' ? '0' : undefined}
+                    max={
+                      field === 'position_in_class'
+                        ? Number(reportData.total_in_class) || undefined
+                        : field === 'attendance_present'
+                        ? Number(reportData.attendance_total) || undefined
+                        : undefined
+                    }
+                    required
+                    readOnly={field === 'total_in_class' || field === 'attendance_absent'}
+                    value={
+                      field === 'attendance_absent' &&
+                      reportData.attendance_total !== '' &&
+                      reportData.attendance_present !== ''
+                        ? Math.max(
+                            0,
+                            Number(reportData.attendance_total) -
+                              Number(reportData.attendance_present)
+                          )
+                        : reportData[field] ?? ''
+                    }
+                    onChange={(event) =>
+                      setReportData((current) => ({
+                        ...current,
+                        [field]: event.target.value,
+                      }))
+                    }
+                    className={`mt-1.5 w-full h-10 px-3 border border-black/15 rounded-xl text-sm font-normal text-black ${
+                      field === 'total_in_class' || field === 'attendance_absent'
+                        ? 'bg-gray-50'
+                        : ''
+                    }`}
+                  />
+                </label>
+              ))}
+            </div>
+
+            <label className="block text-xs font-bold text-black/60">
+              Teacher's Remark
+              <textarea
+                required
+                value={reportData.teacher_remark}
+                onChange={(event) =>
+                  setReportData((current) => ({
+                    ...current,
+                    teacher_remark: event.target.value,
+                  }))
+                }
+                rows={3}
+                className="mt-1.5 w-full px-3 py-2 border border-black/15 rounded-xl text-sm font-normal text-black"
+              />
+            </label>
+
+            <div>
+              <h3 className="text-xs font-bold text-black/60 uppercase mb-2">
+                Assessment Rubric (1–5)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {PSYCHOMOTOR_FIELDS.map(([field, label]) => (
+                  <label
+                    key={field}
+                    className="flex items-center justify-between gap-3 px-3 py-2 border border-black/10 rounded-xl text-xs font-bold text-black/60"
+                  >
+                    <span>{label}</span>
+                    <select
+                      required
+                      value={reportData.psychomotor[field] || ''}
+                      onChange={(event) =>
+                        setReportData((current) => ({
+                          ...current,
+                          psychomotor: {
+                            ...current.psychomotor,
+                            [field]: event.target.value,
+                          },
+                        }))
+                      }
+                      className="w-16 h-8 border border-black/15 rounded-lg text-center text-black"
+                    >
+                      <option value="">Select</option>
+                      {[1, 2, 3, 4, 5].map((value) => (
+                        <option key={value} value={value}>{value}</option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {savedMsg && (
+              <p
+                role={savedMsg.startsWith('Could not') || savedMsg.startsWith('❌') ? 'alert' : 'status'}
+                className={`text-sm ${
+                  savedMsg.startsWith('Could not') || savedMsg.startsWith('❌')
+                    ? 'text-red-600'
+                    : 'text-green-700'
+                }`}
+              >
+                {savedMsg}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={handleSubmitResults}
+              disabled={saving || !subjects.length}
+              className="w-full sm:w-auto h-11 px-6 border-2 border-green-600 text-green-700 rounded-xl font-bold text-sm hover:bg-green-50 disabled:opacity-50"
+            >
+              {saving ? 'Saving results…' : 'Save and Submit Results'}
+            </button>
+          </section>
         </div>
       )}
     </div>
