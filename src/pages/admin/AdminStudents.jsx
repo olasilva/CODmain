@@ -143,7 +143,8 @@ export default function AdminStudents() {
               {!loading &&
                 students.map((s, i) => {
                   const primaryTeacher = s.instructors?.[0];
-                  const hasSubmitted = (s.reportCards?.submitted || 0) > 0;
+                  const rcPublished = s.reportCards?.published || 0;
+                  const rcSubmitted = s.reportCards?.submitted || 0;
                   const rcTotal = s.reportCards?.total || 0;
 
                   return (
@@ -230,9 +231,20 @@ export default function AdminStudents() {
                       <td className="py-3 px-5">
                         {rcTotal === 0 ? (
                           <span className="text-xs text-black/30 italic">None</span>
-                        ) : hasSubmitted ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
-                            ✓ {s.reportCards.submitted} submitted
+                        ) : rcPublished > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-700">
+                              ✓ {rcPublished} sent
+                            </span>
+                            {rcSubmitted > 0 && (
+                              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-[#1A73E8]">
+                                {rcSubmitted} pending
+                              </span>
+                            )}
+                          </div>
+                        ) : rcSubmitted > 0 ? (
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-[#1A73E8]">
+                            {rcSubmitted} submitted
                           </span>
                         ) : (
                           <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700">

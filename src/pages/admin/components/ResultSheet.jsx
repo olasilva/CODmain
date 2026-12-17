@@ -4,6 +4,13 @@ import logo from '../../../assets/logo.jpg';
 export default function ResultSheet({ data }) {
   if (!data) return null;
 
+  const termLower = String(data.term || 'Third Term').toLowerCase();
+  const termTotalHeading = termLower.includes('first')
+    ? '1ST TERM TOTAL'
+    : termLower.includes('second')
+    ? '2ND TERM TOTAL'
+    : '3RD TERM TOTAL';
+
   const subjects = data.subjects || [];
   const psychomotor = data.psychomotor || {};
 
@@ -300,7 +307,7 @@ export default function ResultSheet({ data }) {
                   <br />
                   <span style={{ fontSize: '8px' }}>60%</span>
                 </th>
-                <th style={thStyle}>3RD TERM TOTAL</th>
+                <th style={thStyle}>{termTotalHeading}</th>
                 <th style={thStyle}>POSITION</th>
                 <th style={thStyle}>IN CLASS</th>
                 <th style={thStyle}>GRADE</th>

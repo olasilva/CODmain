@@ -210,7 +210,9 @@ export default function AdminStudentProfile() {
       setApprovingRequestId(null);
     }
   };
-  const submittedCount = reportCards.filter((r) => r.status === 'submitted').length;
+  const submittedCount = reportCards.filter(
+    (r) => r.status === 'submitted' || r.status === 'published'
+  ).length;
 
   return (
     <div className="max-w-[1140px] mx-auto">
@@ -615,8 +617,10 @@ export default function AdminStudentProfile() {
                 <div>
                   <div className="font-bold text-black flex items-center gap-2">
                     {rc.session} · {rc.term}
-                    {rc.status === 'submitted' ? (
-                      <span className="px-2 py-0.5 bg-green-100 text-green-700 rounded-full text-[10px] font-bold">✓ Submitted</span>
+                    {rc.status === 'published' ? (
+                      <span className="px-2 py-0.5 bg-green-100 text-green-700 rounded-full text-[10px] font-bold">✓ Sent to Student</span>
+                    ) : rc.status === 'submitted' ? (
+                      <span className="px-2 py-0.5 bg-blue-100 text-[#1A73E8] rounded-full text-[10px] font-bold">Submitted</span>
                     ) : (
                       <span className="px-2 py-0.5 bg-yellow-100 text-yellow-700 rounded-full text-[10px] font-bold">Draft</span>
                     )}

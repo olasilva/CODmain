@@ -8,6 +8,7 @@ import {
   getSession,
   isLoggedIn,
   getStudentProfile,
+  getResults,
   requestStudentIdCard,
 } from '../../lib/api';
 
@@ -19,6 +20,7 @@ export default function StudentDashboard() {
   const [idCardStatus, setIdCardStatus] = useState('none');
   const [idCardError, setIdCardError] = useState('');
   const [requestingIdCard, setRequestingIdCard] = useState(false);
+  const [publishedResults, setPublishedResults] = useState([]);
 
   useEffect(() => {
     if (!isLoggedIn('student') || !getSession('student')) {
@@ -39,8 +41,13 @@ export default function StudentDashboard() {
 
     (async () => {
       try {
-        const profile = await getStudentProfile();
-        if (profile) {
+        const [profileRes, resultsRes] = await Promise.allSettled([
+          getStudentProfile(),
+          getResults(),
+        ]);
+
+        if (profileRes.status === 'fulfilled' && profileRes.value) {
+          const profile = profileRes.value;
           const profileData = profile.student || profile.profile || profile;
           setUser((prev) => ({ ...(prev || {}), ...profileData }));
           setIdCardStatus(
@@ -52,6 +59,13 @@ export default function StudentDashboard() {
               profileData.id_card_request_status ||
               'none'
           );
+        }
+
+        if (resultsRes.status === 'fulfilled') {
+          const list = Array.isArray(resultsRes.value?.results)
+            ? resultsRes.value.results
+            : [];
+          setPublishedResults(list);
         }
       } catch (e) {
         console.warn('Could not load profile:', e.message);
@@ -153,6 +167,65 @@ export default function StudentDashboard() {
             {idCardError}
           </p>
         )}
+      </section>
+
+      {/* ─── Term Results ─── */}
+      <section className="mb-4 rounded-2xl border border-black/10 bg-white p-6 sm:p-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EAF2FD] text-[#1A73E8]">
+              <i className="bx bx-award text-2xl" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-black/45">
+                Academic performance
+              </p>
+              <h2 className="mt-1 text-lg font-bold text-black font-ebrima">
+                Term Results
+              </h2>
+              {publishedResults.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {publishedResults.map((card) => (
+                    <button
+                      key={card.id || `${card.session}-${card.term}`}
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          `/student/results?session=${encodeURIComponent(
+                            card.session || ''
+                          )}&term=${encodeURIComponent(card.term || '')}`
+                        )
+                      }
+                      className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-[#F5F9FF] px-3 py-1 text-xs font-bold text-[#1A73E8] hover:bg-blue-100 transition"
+                    >
+                      <span>
+                        {card.term} ({card.session})
+                      </span>
+                      {card.overall_percentage != null && (
+                        <span className="rounded-full bg-[#1A73E8] px-2 py-0.5 text-[10px] text-white">
+                          {card.overall_percentage}% · {card.overall_grade || '—'}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-sm text-black/55">
+                  Your term report cards will appear here once sent by the school administration.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/student/results')}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[#1A73E8] px-5 text-sm font-bold text-[#1A73E8] transition hover:bg-blue-50"
+          >
+            View Results
+            <i className="bx bx-right-arrow-alt text-lg" aria-hidden="true" />
+          </button>
+        </div>
       </section>
 
       {/* ─── Attendance + Learn More ─── */}

@@ -5,7 +5,9 @@ import {
   getStudentById,
   getStudentReportCards,
   getStudents,
+  publishReportCard,
   saveReportCard,
+  unpublishReportCard,
 } from '../../lib/api';
 import ResultSheet from './components/ResultSheet';
 
@@ -105,6 +107,7 @@ export default function AdminStudentResults() {
   const [view, setView] = useState('report');
   const [editingDetails, setEditingDetails] = useState(false);
   const [savingDetails, setSavingDetails] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [detailsMessage, setDetailsMessage] = useState('');
   const [detailsSaveError, setDetailsSaveError] = useState(false);
   const [details, setDetails] = useState({});
@@ -300,6 +303,52 @@ export default function AdminStudentResults() {
     }));
   };
 
+  const buildReportPayload = () => {
+    const { student: _ignoredStudent, ...cardFields } = activeCard;
+    const savedTotal =
+      details.overall_total === '' || details.overall_total == null
+        ? activeCard.overall_total ?? calculatedTotal
+        : Number(details.overall_total);
+    const savedObtainable =
+      details.total_obtainable === '' || details.total_obtainable == null
+        ? activeCard.total_obtainable ?? calculatedObtainable
+        : Number(details.total_obtainable);
+
+    return {
+      ...cardFields,
+      ...details,
+      overall_total: savedTotal,
+      total_obtainable: savedObtainable,
+      overall_percentage: overallPercentage,
+      overall_grade: overallGrade,
+      total_in_class:
+        currentClassPupilCount ??
+        (details.total_in_class === '' || details.total_in_class == null
+          ? activeCard.total_in_class
+          : Number(details.total_in_class)),
+      submitted_at: details.submission_date || activeCard.submitted_at || null,
+      date_on_submission: details.submission_date || activeCard.date_on_submission || null,
+      age:
+        details.age === '' || details.age == null
+          ? null
+          : Number(details.age),
+      position_in_class: details.position_in_class === '' ? null : Number(details.position_in_class),
+      attendance_total: details.attendance_total === '' ? null : Number(details.attendance_total),
+      attendance_present: details.attendance_present === '' ? null : Number(details.attendance_present),
+      attendance_absent: details.attendance_absent === '' ? null : Number(details.attendance_absent),
+    };
+  };
+
+  const refreshReportCards = async (targetSession, targetTerm) => {
+    const cardsRes = await getStudentReportCards(student.id);
+    const list = cardsRes?.reportCards || [];
+    setReportCards(list);
+    setSelectedCardId(
+      list.find((r) => r.session === targetSession && r.term === targetTerm)?.id ||
+        selectedCardId
+    );
+  };
+
   const persistResult = async () => {
     if (!activeCard || !student) return;
 
@@ -307,53 +356,76 @@ export default function AdminStudentResults() {
     setDetailsMessage('');
     setDetailsSaveError(false);
     try {
-      const savedTotal =
-        details.overall_total === '' || details.overall_total == null
-          ? activeCard.overall_total ?? calculatedTotal
-          : Number(details.overall_total);
-      const savedObtainable =
-        details.total_obtainable === '' || details.total_obtainable == null
-          ? activeCard.total_obtainable ?? calculatedObtainable
-          : Number(details.total_obtainable);
-
-      await saveReportCard(student.id, {
-        ...activeCard,
-        ...details,
-        overall_total: savedTotal,
-        total_obtainable: savedObtainable,
-        overall_percentage: overallPercentage,
-        overall_grade: overallGrade,
-        total_in_class:
-          currentClassPupilCount ??
-          (details.total_in_class === '' || details.total_in_class == null
-            ? activeCard.total_in_class
-            : Number(details.total_in_class)),
-        submitted_at: details.submission_date || activeCard.submitted_at || null,
-        date_on_submission: details.submission_date || activeCard.date_on_submission || null,
-        age:
-          details.age === '' || details.age == null
-            ? null
-            : Number(details.age),
-        position_in_class: details.position_in_class === '' ? null : Number(details.position_in_class),
-        attendance_total: details.attendance_total === '' ? null : Number(details.attendance_total),
-        attendance_present: details.attendance_present === '' ? null : Number(details.attendance_present),
-        attendance_absent: details.attendance_absent === '' ? null : Number(details.attendance_absent),
-      });
+      await saveReportCard(student.id, buildReportPayload());
       setDetailsMessage('Result details saved successfully.');
       setDetailsSaveError(false);
       setEditingDetails(false);
-      const cardsRes = await getStudentReportCards(student.id);
-      const list = cardsRes?.reportCards || [];
-      setReportCards(list);
-      setSelectedCardId(
-        list.find((r) => r.session === activeCard.session && r.term === activeCard.term)?.id ||
-          selectedCardId
-      );
+      await refreshReportCards(activeCard.session, activeCard.term);
     } catch (saveError) {
       setDetailsMessage(saveError.message || 'Could not save result details.');
       setDetailsSaveError(true);
     } finally {
       setSavingDetails(false);
+    }
+  };
+
+  const handleSendToStudent = async () => {
+    if (!activeCard || !student) return;
+    const isAlreadySent = activeCard.status === 'published';
+    const promptText = isAlreadySent
+      ? `Update and resend ${activeCard.session} · ${activeCard.term} result to ${student.full_name}'s dashboard?`
+      : `Send ${activeCard.session} · ${activeCard.term} result to ${student.full_name}'s dashboard? The student will be notified and can view it immediately.`;
+    if (!window.confirm(promptText)) return;
+
+    setPublishing(true);
+    setDetailsMessage('');
+    setDetailsSaveError(false);
+    try {
+      await publishReportCard(student.id, buildReportPayload());
+      setDetailsMessage(
+        `${activeCard.term} (${activeCard.session}) result sent to ${student.full_name}'s dashboard.`
+      );
+      setDetailsSaveError(false);
+      setEditingDetails(false);
+      await refreshReportCards(activeCard.session, activeCard.term);
+    } catch (publishError) {
+      setDetailsMessage(
+        publishError.message || 'Could not send result to student dashboard.'
+      );
+      setDetailsSaveError(true);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleRecallFromStudent = async () => {
+    if (!activeCard || !student) return;
+    if (
+      !window.confirm(
+        `Recall ${activeCard.session} · ${activeCard.term} result from ${student.full_name}'s dashboard? It will be hidden from the student until sent again.`
+      )
+    ) {
+      return;
+    }
+
+    setPublishing(true);
+    setDetailsMessage('');
+    setDetailsSaveError(false);
+    try {
+      await unpublishReportCard(student.id, {
+        session: activeCard.session,
+        term: activeCard.term,
+      });
+      setDetailsMessage(
+        `${activeCard.term} (${activeCard.session}) result recalled from student dashboard.`
+      );
+      setDetailsSaveError(false);
+      await refreshReportCards(activeCard.session, activeCard.term);
+    } catch (recallError) {
+      setDetailsMessage(recallError.message || 'Could not recall result.');
+      setDetailsSaveError(true);
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -426,10 +498,34 @@ export default function AdminStudentResults() {
                 >
                   {reportCards.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.session} · {r.term}
+                      {r.session} · {r.term} (
+                      {r.status === 'published'
+                        ? 'Sent'
+                        : r.status === 'submitted'
+                        ? 'Submitted'
+                        : 'Draft'}
+                      )
                     </option>
                   ))}
                 </select>
+
+                {activeCard && (
+                  <span
+                    className={`px-3 py-1 rounded-full text-xs font-bold ${
+                      activeCard.status === 'published'
+                        ? 'bg-green-100 text-green-700'
+                        : activeCard.status === 'submitted'
+                        ? 'bg-blue-100 text-[#1A73E8]'
+                        : 'bg-yellow-100 text-yellow-700'
+                    }`}
+                  >
+                    {activeCard.status === 'published'
+                      ? '✓ Sent to Student'
+                      : activeCard.status === 'submitted'
+                      ? 'Submitted by Staff'
+                      : 'Draft'}
+                  </span>
+                )}
 
                 {activeCard && (
                   <div className="flex items-center gap-4 ml-auto text-right">
@@ -501,7 +597,7 @@ export default function AdminStudentResults() {
                 <button
                   type="button"
                   onClick={persistResult}
-                  disabled={savingDetails || loadingClassCount}
+                  disabled={savingDetails || publishing || loadingClassCount}
                   className="px-5 py-2.5 bg-green-600 text-white text-sm font-bold rounded-xl hover:bg-green-700 disabled:opacity-50"
                 >
                   {savingDetails
@@ -510,6 +606,28 @@ export default function AdminStudentResults() {
                     ? 'Counting Pupils…'
                     : 'Save Result'}
                 </button>
+                <button
+                  type="button"
+                  onClick={handleSendToStudent}
+                  disabled={publishing || savingDetails || loadingClassCount || !subjects.length}
+                  className="px-5 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {publishing
+                    ? 'Sending…'
+                    : activeCard?.status === 'published'
+                    ? 'Resend to Student'
+                    : 'Send to Student'}
+                </button>
+                {activeCard?.status === 'published' && (
+                  <button
+                    type="button"
+                    onClick={handleRecallFromStudent}
+                    disabled={publishing || savingDetails}
+                    className="px-4 py-2.5 border border-amber-500 text-amber-700 text-sm font-bold rounded-xl hover:bg-amber-50 disabled:opacity-50"
+                  >
+                    Recall
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setEditingDetails((open) => !open)}

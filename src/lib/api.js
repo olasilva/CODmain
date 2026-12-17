@@ -794,6 +794,20 @@ export async function saveReportCard(studentId, data) {
   });
 }
 
+export async function publishReportCard(studentId, data) {
+  return request(`/admin/students/${studentId}/report-cards/publish`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function unpublishReportCard(studentId, data) {
+  return request(`/admin/students/${studentId}/report-cards/unpublish`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
 // ============ ADMIN — NEWS / BLOG ============
 
 export async function getAdminNews() {
@@ -1293,6 +1307,8 @@ export default {
   getStudentReportCards,
   getReportCard,
   saveReportCard,
+  publishReportCard,
+  unpublishReportCard,
 
   // Admin — news / blog
   getAdminNews,
