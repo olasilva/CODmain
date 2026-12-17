@@ -6,10 +6,31 @@ import {
   getStaffStudents,
   getStaffStudentDetails,
   submitStudentScores,
+  saveStaffReportCard,
   submitStudentResults,
 } from '../../lib/api';
 import useFetch from '../../lib/useFetch';
+import { academy_SESSION } from '../../lib/config';
 import { ACADEMIC_CLASS_NAMES, CLASS_SUBJECTS } from '../../data/subjects';
+
+const MUSIC_SUBJECTS = [
+  'Piano',
+  'Guitar',
+  'Vocals',
+  'Drums',
+  'Violin',
+  'Viola',
+  'Cello',
+  'Flute',
+  'Saxophone',
+  'Trumpet',
+  'Ukulele',
+  'Music Theory',
+  'Practical Performance',
+  'Sight Reading',
+  'Ear Training',
+];
+const MUSIC_CLASS_OPTION = 'Music / Vocational';
 
 const CLASS_ALIASES = {
   'Pre Nursery': ['prenursery'],
@@ -159,7 +180,7 @@ export default function StaffGrading() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [studentId, setStudentId] = useState(searchParams.get('student') || '');
   const [className, setClassName] = useState('');
-  const [session, setSession] = useState('2024/2025');
+  const [session, setSession] = useState(academy_SESSION);
   const [term, setTerm] = useState('Third Term');
   const [staffCategory, setStaffCategory] = useState('');
   const [form, setForm] = useState({
@@ -201,38 +222,75 @@ export default function StaffGrading() {
     );
   }, [rawStudents, staffCategory]);
 
+  const selectedStudent = useMemo(
+    () => students.find((student) => String(student.id) === studentId) || null,
+    [students, studentId]
+  );
+
   const classStudents = useMemo(
     () =>
-      className
+      className && className !== MUSIC_CLASS_OPTION
         ? students.filter((student) => {
             const studentClass = getStudentAcademicClass(student);
             return !studentClass || studentClass === className;
           })
+        : className === MUSIC_CLASS_OPTION
+        ? students.filter((student) => !getStudentAcademicClass(student))
         : students,
     [students, className]
   );
 
-  const classSubjects = className ? CLASS_SUBJECTS[className] || [] : [];
+  const classSubjects = useMemo(() => {
+    if (!className) return [];
+    if (className === MUSIC_CLASS_OPTION) {
+      const studentSpecific = [
+        selectedStudent?.instrument,
+        ...(Array.isArray(selectedStudent?.classes)
+          ? selectedStudent.classes.map((c) => c.title || c.subject)
+          : []),
+      ].filter(Boolean);
+      return [...new Set([...studentSpecific, ...MUSIC_SUBJECTS])];
+    }
+    return CLASS_SUBJECTS[className] || [];
+  }, [className, selectedStudent]);
+
+  const inferStudentClassOption = (student) => {
+    if (!student) return '';
+    const academic = getStudentAcademicClass(student);
+    if (academic) return academic;
+    const track = readStudentTrack(student);
+    if (
+      student.instrument ||
+      track.includes('music') ||
+      track.includes('vocational') ||
+      track.includes('adult')
+    ) {
+      return MUSIC_CLASS_OPTION;
+    }
+    return '';
+  };
 
   useEffect(() => {
     if (!studentId || className) return;
-    const selectedStudent = students.find(
-      (student) => String(student.id) === studentId
-    );
-    const studentClass = getStudentAcademicClass(selectedStudent);
-    if (studentClass) {
-      setClassName(studentClass);
+    const inferred = inferStudentClassOption(selectedStudent);
+    if (inferred) {
+      setClassName(inferred);
+      const firstSub =
+        inferred === MUSIC_CLASS_OPTION
+          ? selectedStudent?.instrument || MUSIC_SUBJECTS[0]
+          : CLASS_SUBJECTS[inferred]?.[0] || '';
       setForm((current) => ({
         ...current,
-        subject: CLASS_SUBJECTS[studentClass]?.[0] || '',
+        subject: firstSub,
       }));
     }
-  }, [studentId, students, className]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId, selectedStudent, className]);
 
   // If the selected student was filtered out, clear the selection
   useEffect(() => {
     if (!studentId) return;
-    if (!students.some((s) => String(s.id) === studentId)) {
+    if (students.length > 0 && !students.some((s) => String(s.id) === studentId)) {
       setStudentId('');
       setSearchParams({});
     }
@@ -251,19 +309,28 @@ export default function StaffGrading() {
     ) || null;
 
   useEffect(() => {
-    if (!activeCard) return;
+    if (!activeCard) {
+      setReportData({
+        ...EMPTY_REPORT_DATA,
+        age: detail?.student?.age ?? '',
+        total_in_class: classStudents.length || 1,
+      });
+      return;
+    }
     setReportData({
       ...EMPTY_REPORT_DATA,
       resumption_date: activeCard.resumption_date || '',
       age: activeCard.age ?? detail?.student?.age ?? '',
       position_in_class: activeCard.position_in_class ?? activeCard.position ?? '',
+      total_in_class:
+        activeCard.total_in_class ?? (classStudents.length || 1),
       attendance_total: activeCard.attendance_total ?? '',
       attendance_present: activeCard.attendance_present ?? '',
       attendance_absent: activeCard.attendance_absent ?? '',
       class_teacher: activeCard.class_teacher || '',
       submission_date:
         activeCard.submission_date ||
-        activeCard.submitted_at ||
+        activeCard.submitted_at?.slice?.(0, 10) ||
         activeCard.date_on_submission ||
         '',
       term_ending: activeCard.term_ending || '',
@@ -273,21 +340,20 @@ export default function StaffGrading() {
         ...(activeCard.psychomotor || {}),
       },
     });
-  }, [activeCard, detail]);
+  }, [activeCard, detail, classStudents.length]);
 
   useEffect(() => {
-    if (!activeCard?.subjects?.length || !form.subject) return;
-    const savedSubject = activeCard.subjects.find(
+    if (!form.subject) return;
+    const savedSubject = activeCard?.subjects?.find(
       (subject) => subject.subject === form.subject
     );
-    if (!savedSubject) return;
     setForm((current) => ({
       ...current,
-      ca1: savedSubject.ca1 ?? '',
-      ca2: savedSubject.ca2 ?? '',
-      exam: savedSubject.exam ?? '',
-      position: savedSubject.position ?? '',
-      remark: savedSubject.remark ?? '',
+      ca1: savedSubject?.ca1 ?? '',
+      ca2: savedSubject?.ca2 ?? '',
+      exam: savedSubject?.exam ?? '',
+      position: savedSubject?.position ?? '',
+      remark: savedSubject?.remark ?? '',
     }));
   }, [activeCard, form.subject]);
 
@@ -301,27 +367,34 @@ export default function StaffGrading() {
 
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
+  const [submitMsg, setSubmitMsg] = useState('');
 
   const handleSelectStudent = (id) => {
     setStudentId(id);
     setSearchParams(id ? { student: id } : {});
-    const selectedStudent = students.find(
-      (student) => String(student.id) === id
-    );
-    const studentClass = getStudentAcademicClass(selectedStudent);
-    if (studentClass) {
-      setClassName(studentClass);
-      setForm((current) => ({
-        ...current,
-        subject: CLASS_SUBJECTS[studentClass]?.[0] || '',
-        ca1: '',
-        ca2: '',
-        exam: '',
-        position: '',
-        remark: '',
-      }));
-      setReportData(EMPTY_REPORT_DATA);
-    }
+    setSavedMsg('');
+    setSubmitMsg('');
+    const nextStudent = students.find((student) => String(student.id) === id);
+    const inferred = inferStudentClassOption(nextStudent);
+    setClassName(inferred);
+    const firstSub =
+      inferred === MUSIC_CLASS_OPTION
+        ? nextStudent?.instrument || MUSIC_SUBJECTS[0]
+        : inferred
+        ? CLASS_SUBJECTS[inferred]?.[0] || ''
+        : '';
+    setForm({
+      subject: firstSub,
+      ca1: '',
+      ca2: '',
+      exam: '',
+      position: '',
+      remark: '',
+    });
+    setReportData({
+      ...EMPTY_REPORT_DATA,
+      total_in_class: classStudents.length || 1,
+    });
   };
 
   const handleSave = async (e) => {
@@ -363,24 +436,103 @@ export default function StaffGrading() {
     }
   };
 
+  const buildSubmissionPayload = () => {
+    const cleanNumberOrNull = (v) => (v === '' || v == null ? null : Number(v));
+    const totalInClass =
+      cleanNumberOrNull(reportData.total_in_class) || classStudents.length || 1;
+    const attTotal = cleanNumberOrNull(reportData.attendance_total);
+    const attPresent = cleanNumberOrNull(reportData.attendance_present);
+    const attAbsent =
+      attTotal != null && attPresent != null
+        ? Math.max(0, attTotal - attPresent)
+        : cleanNumberOrNull(reportData.attendance_absent);
+
+    const overallTotal = subjects.reduce(
+      (sum, subject) => sum + Number(subject.total || 0),
+      0
+    );
+    const totalObtainable = subjects.length * 100;
+    const overallPct =
+      subjects.length > 0
+        ? Number((overallTotal / subjects.length).toFixed(2))
+        : 0;
+    const overallGrade =
+      subjects.length > 0
+        ? overallPct >= 80
+          ? 'A'
+          : overallPct >= 70
+          ? 'B1'
+          : overallPct >= 60
+          ? 'B2'
+          : overallPct >= 50
+          ? 'C'
+          : overallPct >= 40
+          ? 'D'
+          : 'F'
+        : '';
+
+    const cleanPsychomotor = Object.fromEntries(
+      Object.entries(reportData.psychomotor || {})
+        .filter(([, value]) => value !== '' && value != null)
+        .map(([field, value]) => [field, Number(value)])
+    );
+
+    return {
+      session,
+      term,
+      subjects: subjects.map((subject) => ({
+        ...subject,
+        position:
+          subject.position === '' || subject.position == null
+            ? null
+            : Number(subject.position),
+        in_class: Number(subject.in_class) || totalInClass,
+        remark: (subject.remark || '').trim(),
+      })),
+      resumption_date: reportData.resumption_date || null,
+      age: cleanNumberOrNull(reportData.age),
+      position_in_class: cleanNumberOrNull(reportData.position_in_class),
+      total_in_class: totalInClass,
+      overall_total: overallTotal,
+      total_obtainable: totalObtainable,
+      overall_percentage: overallPct,
+      overall_grade: overallGrade,
+      attendance_total: attTotal,
+      attendance_present: attPresent,
+      attendance_absent: attAbsent,
+      class_teacher: reportData.class_teacher.trim(),
+      submission_date: reportData.submission_date || null,
+      term_ending: reportData.term_ending || null,
+      teacher_remark: reportData.teacher_remark.trim(),
+      psychomotor: cleanPsychomotor,
+    };
+  };
+
+  const handleSaveDraft = async () => {
+    if (!studentId) return;
+    if (!subjects.length) {
+      setSubmitMsg('Could not save draft: enter at least one subject score first.');
+      return;
+    }
+    setSaving(true);
+    setSubmitMsg('');
+    try {
+      await saveStaffReportCard(studentId, buildSubmissionPayload());
+      setSubmitMsg('Draft saved successfully.');
+      await refetch();
+    } catch (err) {
+      setSubmitMsg(`Could not save draft: ${err.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSubmitResults = async () => {
     if (!studentId) return;
-    const missingRubric = PSYCHOMOTOR_FIELDS.some(
-      ([field]) => !reportData.psychomotor[field]
-    );
+
+    const missing = [];
+    if (!subjects.length) missing.push('at least one subject score');
     if (
-      !reportData.resumption_date ||
-      reportData.age === '' ||
-      reportData.position_in_class === '' ||
-      reportData.attendance_total === '' ||
-      reportData.attendance_present === '' ||
-      reportData.total_in_class === '' ||
-      reportData.class_teacher.trim() === '' ||
-      !reportData.submission_date ||
-      !reportData.term_ending ||
-      !reportData.teacher_remark.trim() ||
-      missingRubric ||
-      !subjects.length ||
       subjects.some(
         (subject) =>
           subject.position == null ||
@@ -388,82 +540,40 @@ export default function StaffGrading() {
           !subject.remark?.trim()
       )
     ) {
-      setSavedMsg(
-        'Complete all teacher report fields, subject positions, and remarks before submitting.'
-      );
+      missing.push('subject positions & remarks');
+    }
+    if (!reportData.resumption_date) missing.push('Resumption Date');
+    if (reportData.age === '') missing.push('Age');
+    if (reportData.position_in_class === '') missing.push('Position in Class');
+    if (reportData.attendance_total === '') missing.push('Days School Opened');
+    if (reportData.attendance_present === '') missing.push('Times Present');
+    if (reportData.total_in_class === '') missing.push('Students in Class');
+    if (reportData.class_teacher.trim() === '') missing.push('Class Teacher');
+    if (!reportData.submission_date) missing.push('Submission Date');
+    if (!reportData.term_ending) missing.push('Term Ending Date');
+    if (!reportData.teacher_remark.trim()) missing.push("Teacher's Remark");
+
+    const missingRubricCount = PSYCHOMOTOR_FIELDS.filter(
+      ([field]) => !reportData.psychomotor[field]
+    ).length;
+    if (missingRubricCount > 0) {
+      missing.push(`${missingRubricCount} Assessment Rubric item${missingRubricCount > 1 ? 's' : ''}`);
+    }
+
+    if (missing.length > 0) {
+      setSubmitMsg(`Complete the following before sending to Admin: ${missing.join(', ')}.`);
       return;
     }
-    if (!window.confirm(`Submit ${session} · ${term} results to admin?`)) return;
+
+    if (!window.confirm(`Send ${session} · ${term} results to Admin?`)) return;
     setSaving(true);
-    setSavedMsg('');
+    setSubmitMsg('');
     try {
-      await submitStudentResults(studentId, {
-        session,
-        term,
-        subjects: subjects.map((subject) => ({
-          ...subject,
-          position: Number(subject.position),
-          in_class: Number(subject.in_class) || classStudents.length,
-          remark: subject.remark.trim(),
-        })),
-        ...reportData,
-        age: Number(reportData.age),
-        position_in_class: Number(reportData.position_in_class),
-        total_in_class:
-          Number(reportData.total_in_class) || classStudents.length,
-        overall_total: subjects.reduce(
-          (sum, subject) => sum + Number(subject.total || 0),
-          0
-        ),
-        total_obtainable: subjects.length * 100,
-        overall_percentage:
-          subjects.length > 0
-            ? Number(
-                (
-                  subjects.reduce(
-                    (sum, subject) => sum + Number(subject.total || 0),
-                    0
-                  ) / subjects.length
-                ).toFixed(2)
-              )
-            : 0,
-        overall_grade:
-          subjects.length > 0
-            ? (() => {
-                const percentage =
-                  subjects.reduce(
-                    (sum, subject) => sum + Number(subject.total || 0),
-                    0
-                  ) / subjects.length;
-                return percentage >= 80
-                  ? 'A'
-                  : percentage >= 70
-                  ? 'B1'
-                  : percentage >= 60
-                  ? 'B2'
-                  : percentage >= 50
-                  ? 'C'
-                  : percentage >= 40
-                  ? 'D'
-                  : 'F';
-              })()
-            : '',
-        attendance_total: Number(reportData.attendance_total),
-        attendance_present: Number(reportData.attendance_present),
-        attendance_absent:
-          Number(reportData.attendance_total) -
-          Number(reportData.attendance_present),
-        psychomotor: Object.fromEntries(
-          Object.entries(reportData.psychomotor).map(([field, value]) => [
-            field,
-            Number(value),
-          ])
-        ),
-      });
-      setSavedMsg('Results saved and submitted successfully.');
+      await submitStudentResults(studentId, buildSubmissionPayload());
+      setSubmitMsg('Results saved and sent to Admin successfully.');
       await refetch();
     } catch (err) {
-      setSavedMsg(`Could not save results: ${err.message}`);
+      setSubmitMsg(`Could not send results: ${err.message}`);
     } finally {
       setSaving(false);
     }
@@ -547,6 +657,7 @@ export default function StaffGrading() {
                 {name}
               </option>
             ))}
+            <option value={MUSIC_CLASS_OPTION}>{MUSIC_CLASS_OPTION}</option>
           </select>
         </div>
         <div>
@@ -783,12 +894,18 @@ export default function StaffGrading() {
               {activeCard?.status && (
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-bold ${
-                    activeCard.status === 'submitted'
+                    activeCard.status === 'published'
                       ? 'bg-green-100 text-green-700'
+                      : activeCard.status === 'submitted'
+                      ? 'bg-blue-100 text-[#1A73E8]'
                       : 'bg-yellow-100 text-yellow-700'
                   }`}
                 >
-                  {activeCard.status === 'submitted' ? 'Submitted' : 'Draft'}
+                  {activeCard.status === 'published'
+                    ? 'Sent to Student'
+                    : activeCard.status === 'submitted'
+                    ? 'Sent to Admin'
+                    : 'Draft'}
                 </span>
               )}
             </div>
@@ -893,7 +1010,10 @@ export default function StaffGrading() {
                         : undefined
                     }
                     required
-                    readOnly={field === 'total_in_class' || field === 'attendance_absent'}
+                    readOnly={
+                      (field === 'total_in_class' && classStudents.length > 0) ||
+                      field === 'attendance_absent'
+                    }
                     value={
                       field === 'attendance_absent' &&
                       reportData.attendance_total !== '' &&
@@ -912,7 +1032,8 @@ export default function StaffGrading() {
                       }))
                     }
                     className={`mt-1.5 w-full h-10 px-3 border border-black/15 rounded-xl text-sm font-normal text-black ${
-                      field === 'total_in_class' || field === 'attendance_absent'
+                      (field === 'total_in_class' && classStudents.length > 0) ||
+                      field === 'attendance_absent'
                         ? 'bg-gray-50'
                         : ''
                     }`}
@@ -972,27 +1093,37 @@ export default function StaffGrading() {
               </div>
             </div>
 
-            {savedMsg && (
+            {submitMsg && (
               <p
-                role={savedMsg.startsWith('Could not') || savedMsg.startsWith('❌') ? 'alert' : 'status'}
-                className={`text-sm ${
-                  savedMsg.startsWith('Could not') || savedMsg.startsWith('❌')
+                role={submitMsg.startsWith('Could not') || submitMsg.startsWith('Complete') ? 'alert' : 'status'}
+                className={`text-sm font-medium ${
+                  submitMsg.startsWith('Could not') || submitMsg.startsWith('Complete')
                     ? 'text-red-600'
                     : 'text-green-700'
                 }`}
               >
-                {savedMsg}
+                {submitMsg}
               </p>
             )}
 
-            <button
-              type="button"
-              onClick={handleSubmitResults}
-              disabled={saving || !subjects.length}
-              className="w-full sm:w-auto h-11 px-6 border-2 border-green-600 text-green-700 rounded-xl font-bold text-sm hover:bg-green-50 disabled:opacity-50"
-            >
-              {saving ? 'Saving results…' : 'Save and Submit Results'}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleSaveDraft}
+                disabled={saving || !subjects.length}
+                className="w-full sm:w-auto h-11 px-5 border border-black/20 text-black/75 rounded-xl font-bold text-sm hover:bg-gray-50 disabled:opacity-50"
+              >
+                {saving ? 'Saving…' : 'Save Draft'}
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmitResults}
+                disabled={saving || !subjects.length}
+                className="w-full sm:w-auto h-11 px-6 bg-green-600 text-white rounded-xl font-bold text-sm hover:bg-green-700 disabled:opacity-50"
+              >
+                {saving ? 'Sending…' : 'Save & Send to Admin'}
+              </button>
+            </div>
           </section>
         </div>
       )}

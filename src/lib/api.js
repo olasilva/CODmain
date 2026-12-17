@@ -880,6 +880,13 @@ export async function submitStudentScores(studentId, data) {
   });
 }
 
+export async function saveStaffReportCard(studentId, data) {
+  return request(`/staff/students/${studentId}/report-cards`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
 export async function submitStudentResults(studentId, data) {
   return request(`/staff/students/${studentId}/submit-results`, {
     method: "POST",
@@ -1323,6 +1330,7 @@ export default {
   getStaffStudents,
   getStaffStudentDetails,
   submitStudentScores,
+  saveStaffReportCard,
   submitStudentResults,
   getStaffAssignments,
   getStaffClassCourses,
